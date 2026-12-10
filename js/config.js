@@ -1,7 +1,7 @@
 /* Gold Miner Idle - CONFIG
    Every number, name and story text lives here. No hardcoded numbers in code. */
 const CONFIG = {
-  VERSION: 1,
+  VERSION: 2,
   SAVE_KEY: 'goldminer_idle_save',
   BACKUP_KEY: 'goldminer_idle_backup',
   SAVE_INTERVAL_MS: 5000,
@@ -107,7 +107,120 @@ const CONFIG = {
     firstFragments: 3,
     repeatFragments: 1,
     shield: { interval: 10, duration: 3, damageMult: 0.5 },
-    dive: { interval: 8, delayPerLampLevels: 10, delay: 3, healPct: 0.02 }
+    dive: { interval: 8, delayPerLampLevels: 10, delay: 3, healPct: 0.02 },
+    /* Stage 2 boss mechanics for worlds 3-6 */
+    mechanics: {
+      armor: { interval: 12, duration: 6, damageMult: 0.3 },
+      gas: { interval: 16, duration: 6, damageMult: 0.6 },
+      gold: { interval: 15, duration: 4, damageMult: 0.1 },
+      freeze: { interval: 14, duration: 3, damageMult: 0 }
+    }
+  },
+
+  /* Stage 2: Prestige 1 "Dərinliyə Eniş" */
+  PRESTIGE: {
+    unlockWorld: 5,
+    bossWeight: 2,
+    worldWeight: 1,
+    bonusPerDepth: 0.10,
+    minGain: 1
+  },
+
+  /* Stage 2: first 60 achievements */
+  ACHIEVEMENTS: [
+    { id: 't1', name: 'İlk Zərbə', desc: '100 dəfə qayaya toxun', kind: 'taps', target: 100, reward: 1 },
+    { id: 't2', name: 'Əl İşi', desc: '2 500 toxunuş', kind: 'taps', target: 2500, reward: 1 },
+    { id: 't3', name: 'Qazma Ustası', desc: '25 000 toxunuş', kind: 'taps', target: 25000, reward: 2 },
+    { id: 't4', name: 'Milyon Zərbə', desc: '250 000 toxunuş', kind: 'taps', target: 250000, reward: 3 },
+    { id: 't5', name: 'Toxunuş Əfsanəsi', desc: '2 000 000 toxunuş', kind: 'taps', target: 2000000, reward: 5 },
+
+    { id: 'c1', name: 'Kəskin Göz', desc: '50 kritik vuruş', kind: 'crits', target: 50, reward: 1 },
+    { id: 'c2', name: 'Kritik Ustadı', desc: '500 kritik vuruş', kind: 'crits', target: 500, reward: 2 },
+    { id: 'c3', name: 'Dəqiq Nişan', desc: '5 000 kritik vuruş', kind: 'crits', target: 5000, reward: 3 },
+    { id: 'c4', name: 'Kritik Kralı', desc: '50 000 kritik vuruş', kind: 'crits', target: 50000, reward: 6 },
+
+    { id: 'b1', name: 'İlk Boss', desc: 'İlk bossu yen', kind: 'bossKills', target: 1, reward: 2 },
+    { id: 'b2', name: 'Beş Qələbə', desc: '5 boss qələbəsi', kind: 'bossKills', target: 5, reward: 3 },
+    { id: 'b3', name: 'On Boss', desc: '10 boss qələbəsi', kind: 'bossKills', target: 10, reward: 4 },
+    { id: 'b4', name: 'Boss Ovçusu', desc: '25 boss qələbəsi', kind: 'bossKills', target: 25, reward: 6 },
+    { id: 'b5', name: 'Məğlubedilməz', desc: '50 boss qələbəsi', kind: 'bossKills', target: 50, reward: 10 },
+
+    { id: 'h1', name: 'İlk Saat', desc: '1 saat oyna', kind: 'playHours', target: 1, reward: 1 },
+    { id: 'h2', name: 'Yarı Yol', desc: '10 saat oyna', kind: 'playHours', target: 10, reward: 2 },
+    { id: 'h3', name: 'Səbirli', desc: '50 saat oyna', kind: 'playHours', target: 50, reward: 4 },
+    { id: 'h4', name: 'Yüz Saat', desc: '100 saat oyna', kind: 'playHours', target: 100, reward: 6 },
+    { id: 'h5', name: 'Dərin Səyyah', desc: '200 saat oyna', kind: 'playHours', target: 200, reward: 10 },
+
+    { id: 'g1', name: 'Kiçik Sərvət', desc: '10K qızıl qazan', kind: 'goldU', target: 4, reward: 1 },
+    { id: 'g2', name: 'Milyonçu', desc: '1M qızıl qazan', kind: 'goldU', target: 6, reward: 2 },
+    { id: 'g3', name: 'Milyarder', desc: '100M qızıl qazan', kind: 'goldU', target: 8, reward: 3 },
+    { id: 'g4', name: 'Trilyoner', desc: '10B qızıl qazan', kind: 'goldU', target: 10, reward: 4 },
+    { id: 'g5', name: 'Ulduz Sərvəti', desc: '1T qızıl qazan', kind: 'goldU', target: 12, reward: 6 },
+    { id: 'g6', name: 'Kosmik Sərvət', desc: '1e15 qızıl qazan', kind: 'goldU', target: 15, reward: 8 },
+    { id: 'g7', name: 'Sonsuz Qızıl', desc: '1e20 qızıl qazan', kind: 'goldU', target: 20, reward: 10 },
+
+    { id: 'w1', name: 'İlk Komanda', desc: '10 işçi al', kind: 'workers', target: 10, reward: 1 },
+    { id: 'w2', name: 'Böyük Briqada', desc: '50 işçi al', kind: 'workers', target: 50, reward: 2 },
+    { id: 'w3', name: 'Sənaye', desc: '150 işçi al', kind: 'workers', target: 150, reward: 4 },
+    { id: 'w4', name: 'İmperiya', desc: '300 işçi al', kind: 'workers', target: 300, reward: 7 },
+
+    { id: 'l1', name: 'Alət Ustası', desc: '30 alət səviyyəsi', kind: 'tools', target: 30, reward: 1 },
+    { id: 'l2', name: 'Alət Alimi', desc: '100 alət səviyyəsi', kind: 'tools', target: 100, reward: 3 },
+    { id: 'l3', name: 'Alət Əfsanəsi', desc: '200 alət səviyyəsi', kind: 'tools', target: 200, reward: 6 },
+
+    { id: 'r1', name: 'Möhkəm', desc: 'Bir aləti 2-ci dərəcəyə çatdır', kind: 'tier', target: 2, reward: 2 },
+    { id: 'r2', name: 'Nadir', desc: 'Bir aləti 3-cü dərəcəyə çatdır', kind: 'tier', target: 3, reward: 3 },
+    { id: 'r3', name: 'Epik', desc: 'Bir aləti 4-cü dərəcəyə çatdır', kind: 'tier', target: 4, reward: 5 },
+    { id: 'r4', name: 'Mifik', desc: 'Bir aləti 5-ci dərəcəyə çatdır', kind: 'tier', target: 5, reward: 8 },
+
+    { id: 'n1', name: 'İlk Bina', desc: 'Binaya 10 səviyyə ver', kind: 'building', target: 10, reward: 1 },
+    { id: 'n2', name: 'Bina Ustası', desc: 'Binaya 25 səviyyə ver', kind: 'building', target: 25, reward: 3 },
+    { id: 'n3', name: 'Tam Bina', desc: 'Binaya 50 səviyyə ver', kind: 'building', target: 50, reward: 6 },
+
+    { id: 'd1', name: 'Yeni Üfüq', desc: 'Dünya 2-yə keç', kind: 'world', target: 2, reward: 1 },
+    { id: 'd2', name: 'Dəmir Yolu', desc: 'Dünya 3-ə keç', kind: 'world', target: 3, reward: 2 },
+    { id: 'd3', name: 'Qaranlıq Dərinlik', desc: 'Dünya 4-ə keç', kind: 'world', target: 4, reward: 3 },
+    { id: 'd4', name: 'Qızıl Vadi', desc: 'Dünya 5-ə keç', kind: 'world', target: 5, reward: 4 },
+    { id: 'd5', name: 'Buz Diyarı', desc: 'Dünya 6-ya keç', kind: 'world', target: 6, reward: 5 },
+
+    { id: 'k1', name: 'Üç Relik', desc: '3 relik topla', kind: 'relics', target: 3, reward: 3 },
+    { id: 'k2', name: 'Altı Relik', desc: '6 relik topla', kind: 'relics', target: 6, reward: 6 },
+
+    { id: 'm1', name: 'Almaz Toplayıcı', desc: '25 almaz qazan', kind: 'diamonds', target: 25, reward: 2 },
+    { id: 'm2', name: 'Almaz Xəzinəsi', desc: '100 almaz qazan', kind: 'diamonds', target: 100, reward: 4 },
+    { id: 'm3', name: 'Almaz Kralı', desc: '500 almaz qazan', kind: 'diamonds', target: 500, reward: 8 },
+
+    { id: 'e1', name: 'İlk Hadisə', desc: '5 hadisə yaşa', kind: 'events', target: 5, reward: 1 },
+    { id: 'e2', name: 'Hadisə Ovçusu', desc: '25 hadisə yaşa', kind: 'events', target: 25, reward: 3 },
+    { id: 'e3', name: 'Hadisə Ustası', desc: '100 hadisə yaşa', kind: 'events', target: 100, reward: 6 },
+
+    { id: 'q1', name: 'Qaya Qıran', desc: '100 qaya qır', kind: 'rocks', target: 100, reward: 1 },
+    { id: 'q2', name: 'Dağ Yıxan', desc: '1 000 qaya qır', kind: 'rocks', target: 1000, reward: 3 },
+    { id: 'q3', name: 'Torpaq Hökümdarı', desc: '10 000 qaya qır', kind: 'rocks', target: 10000, reward: 6 },
+
+    { id: 'a1', name: 'İlk Dərəcə', desc: 'Bir aləti yüksəlt', kind: 'ascensions', target: 1, reward: 2 },
+    { id: 'a2', name: 'Dərəcə Ustası', desc: '10 alət yüksəltməsi', kind: 'ascensions', target: 10, reward: 5 },
+
+    { id: 'p1', name: 'Dərinliyə Eniş', desc: 'İlk prestiji et', kind: 'prestige', target: 1, reward: 5 },
+    { id: 'p2', name: 'Dərinlik Ustası', desc: '5 dərinlik xalı topla', kind: 'depth', target: 5, reward: 10 }
+  ],
+
+  /* Stage 2: random events. dur = 0 means the reward is instant. */
+  EVENTS: {
+    firstDelay: 45,
+    minGap: 75,
+    maxGap: 140,
+    instantGoldSeconds: 60,
+    list: [
+      { id: 'goldRush', name: 'Qızıl Yağışı', text: 'Qızıl 2x', dur: 30, gold: 2, weight: 12 },
+      { id: 'richVein', name: 'Zəngin Damar', text: 'Resurs 3x', dur: 30, resource: 3, weight: 10 },
+      { id: 'quake', name: 'Zəlzələ', text: 'Toxunuş zərəri 2.5x', dur: 25, touch: 2.5, weight: 10 },
+      { id: 'lucky', name: 'Bəxt Günü', text: 'Kritik şansı +20%', dur: 30, crit: 0.20, weight: 10 },
+      { id: 'frenzy', name: 'Qazma Həyəcanı', text: 'Avto-toxunuş +5/san', dur: 20, autoTap: 5, weight: 8 },
+      { id: 'treasure', name: 'Xəzinə Sandığı', text: 'Ani qızıl', dur: 0, instant: 'gold', weight: 8 },
+      { id: 'geode', name: 'Kristal Geod', text: 'Ani almaz', dur: 0, instant: 'diamonds', amount: 2, weight: 4 },
+      { id: 'darkness', name: 'Qaranlıq', text: 'DPS -40%', dur: 20, dps: 0.6, weight: 5 }
+    ]
   },
 
   WORLD_GATE: { costU: 100 },
@@ -187,7 +300,15 @@ const CONFIG = {
     clickToMine: 'Qayaya toxun', storyTitle: 'Hekayə',
     crit: 'KRİTİK!', jewel: 'Qiymətli daş!', tabsHint: '',
     empty: 'Tezliklə', milestoneNear: 'qaldı',
-    coming: 'Mərhələ 2-də açılır'
+    coming: 'Mərhələ 3-də açılır',
+    prestige: 'Dərinliyə Eniş', prestigeDepth: 'Dərinlik',
+    prestigeBonus: 'Daimi bonus', prestigeLocked: 'Dünya 5 bossunu yen ki, açılsın',
+    prestigeConfirm: 'Bütün qızıl, işçi, alət və bina sıfırlanır. Almaz, relik, dost və uğurlar qalır.',
+    prestigeGain: 'Qazanılacaq dərinlik',
+    events: 'Hadisə', eventEnd: 'bitir', eventStart: 'Hadisə başladı!',
+    gasClear: 'Qazı təmizlə', freezeBreak: 'Atəş Daşı',
+    bossArmor: 'Zireh!', bossFrozen: 'DONDU!',
+    achProgress: 'İrəliləyiş', achDone: 'Tamamlandı', achReward: 'Mükafat'
   },
 
   WORLDS: [],
