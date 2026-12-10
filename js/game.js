@@ -53,7 +53,12 @@ const Game = (function () {
       gatePaid: {},
       firstRock: {},
       maxWorld: C.START_WORLD,
-      prestige: { count: 0, depth: 0 },
+      prestige: { count: 0, depth: 0, core: 0, coreCount: 0 },
+      skinUse: {},
+      daily: { day: '', quests: [], base: {} },
+      shopDay: '',
+      sandStock: C.SHOP.sandStock,
+      timeSand: 0,
       stats: {
         taps: 0, crits: 0, gold: new BigNumber(0, 0), bossKills: 0, bestDps: new BigNumber(0, 0),
         rocks: 0, ascensions: 0, eventsDone: 0, diamondsEarned: 0
@@ -70,6 +75,7 @@ const Game = (function () {
       st.fragments[w] = 0;
       st.progress[w] = { level: 1, hp: E.rockHp(w, 1) };
       st.skins[w] = {};
+      st.skinUse[w] = 0;
     }
     st.friends[C.START_WORLD] = true;
     return st;
@@ -115,17 +121,107 @@ const Game = (function () {
     return mechActive() && bossMechanic() === 'freeze';
   }
 
-  function mechMult() {
-    const m = C.BOSS.mechanics[bossMechanic()];
-    if (!m) return 1;
-    return m.damageMult;
-  }
-
   function mechDef() {
     return C.BOSS.mechanics[bossMechanic()] || null;
   }
 
+  function finalPhase() {
+    if (!isBossFight() || bossMechanic() !== 'final') return 0;
+    const b = S.state.boss;
+    const m = C.BOSS.mechanics.final;
+    const ratio = b.maxHp.isZero() ? 0 : b.hp.div(b.maxHp).toNumber();
+    if (ratio > m.phase2) return 1;
+    if (ratio > m.phase3) return 2;
+    return 3;
+  }
+
+  /* Boss parts: spider legs and kraken tentacles */
+  function aliveParts(b) {
+    if (!b || !b.parts) return 0;
+    let n = 0;
+    for (let i = 0; i < b.parts.length; i++) if (b.parts[i].m > 0) n += 1;
+    return n;
+  }
+
+  function regrowParts(b) {
+    if (!b.parts) return;
+    const def = C.BOSS.mechanics[bossMechanic()];
+    if (!def) return;
+    const hp = b.maxHp.mul(def.partHpPct);
+    for (let i = 0; i < b.parts.length; i++) b.parts[i] = hp;
+    emit('bossParts', { mechanic: bossMechanic(), left: b.parts.length });
+  }
+
+  function initBossParts(b, w) {
+    const def = C.BOSS.mechanics[E.worldData(w).boss.mechanic];
+    b.parts = null;
+    b.legsDown = 0;
+    b.partRegrow = 0;
+    b.normalLeft = 0;
+    b.gravCd = 0;
+    if (!def || !def.parts) return;
+    const hp = b.maxHp.mul(def.partHpPct);
+    b.parts = [];
+    for (let i = 0; i < def.parts; i++) b.parts.push(hp);
+  }
+
+  function hitParts(b, kind, dmg) {
+    if (!b.parts) return;
+    const def = C.BOSS.mechanics[kind];
+    if (kind === 'legs' && b.legsDown > 0) return;
+    for (let i = 0; i < b.parts.length; i++) {
+      if (b.parts[i].m <= 0) continue;
+      b.parts[i] = b.parts[i].sub(dmg);
+      if (b.parts[i].m <= 0) {
+        b.parts[i] = new BigNumber(0, 0);
+        const left = aliveParts(b);
+        emit('bossParts', { mechanic: kind, left: left });
+        if (left === 0) {
+          if (kind === 'legs') {
+            b.legsDown = def.brokenTime;
+            emit('bossPartsDown', { mechanic: kind });
+          } else {
+            b.partRegrow = def.regrow;
+          }
+        }
+      }
+      return;
+    }
+  }
+
+  function mechMult() {
+    const kind = bossMechanic();
+    const m = C.BOSS.mechanics[kind];
+    if (!m) return 1;
+    const b = S.state.boss;
+    if (kind === 'legs') {
+      if (!b.parts || b.legsDown > 0 || aliveParts(b) === 0) return 1;
+      return m.damageMult;
+    }
+    if (kind === 'tentacle') {
+      const alive = aliveParts(b);
+      if (alive <= 0) return 1;
+      return Math.max(m.damageMult, 1 - alive * m.bodyPerPart);
+    }
+    if (kind === 'final') {
+      /* phase 1 shield is applied in damageMultiplier() */
+      if (finalPhase() === 2) return m.cloneMult;
+      return 1;
+    }
+    if (kind === 'wave' || kind === 'gravity' || kind === 'bird') return 1;
+    return m.damageMult;
+  }
+
   function clearBossMech() {
+    if (isBossFight() && bossMechanic() === 'gravity') {
+      const b = S.state.boss;
+      const m = C.BOSS.mechanics.gravity;
+      if (b.normalLeft > 0 || b.gravCd > 0) return false;
+      b.normalLeft = m.fixDuration;
+      b.gravCd = m.fixCooldown;
+      emit('bossMechClear', { mechanic: 'gravity' });
+      return true;
+    }
     if (!mechActive()) return false;
     const kind = bossMechanic();
     if (kind !== 'gas' && kind !== 'freeze') return false;
@@ -151,6 +247,8 @@ const Game = (function () {
       mechLeft: 0,
       nextMech: (C.BOSS.mechanics[E.worldData(w).boss.mechanic] || {}).interval || 0
     };
+    initBossParts(S.state.boss, w);
+    if (S.state.boss.parts && E.worldData(w).boss.mechanic === 'tentacle') S.state.boss.partRegrow = 0;
     S.dynCd = 0;
     emit('bossStart');
   }
@@ -174,8 +272,13 @@ const Game = (function () {
   function damageMultiplier() {
     let mult = 1;
     if (isBossFight()) {
-      if (bossShielded()) mult *= C.BOSS.shield.damageMult;
-      if (mechActive()) mult *= mechMult();
+      const kind = bossMechanic();
+      if (bossShielded()) {
+        mult *= kind === 'final' ? C.BOSS.mechanics.final.shieldMult : C.BOSS.shield.damageMult;
+      }
+      if (kind === 'bird' && mechActive()) mult *= C.BOSS.mechanics.bird.playerMult;
+      else if (kind === 'legs' || kind === 'tentacle' || kind === 'final' || kind === 'wave' || kind === 'gravity') mult *= mechMult();
+      else if (mechActive()) mult *= mechMult();
       mult *= E.bossDamageMult(S.state);
     }
     return mult;
@@ -188,6 +291,8 @@ const Game = (function () {
 
     if (isBossFight()) {
       const b = S.state.boss;
+      const kind = bossMechanic();
+      if (kind === 'legs' || kind === 'tentacle') hitParts(b, kind, dmg);
       b.hp = b.hp.sub(applied);
       if (b.hp.m <= 0) {
         b.hp = new BigNumber(0, 0);
@@ -286,6 +391,7 @@ const Game = (function () {
       nextMech: (C.BOSS.mechanics[E.worldData(w).boss.mechanic] || {}).interval || 0,
       repeat: true
     };
+    initBossParts(S.state.boss, w);
     emit('bossStart');
   }
 
@@ -326,6 +432,18 @@ const Game = (function () {
     if (bossFrozen()) return;
 
     st.stats.taps += 1;
+
+    /* gravity boss: half of the taps miss unless the player turns it off */
+    if (isBossFight() && bossMechanic() === 'gravity') {
+      const g = C.BOSS.mechanics.gravity;
+      if (S.state.boss.normalLeft <= 0 && Math.random() < g.missChance) {
+        spawnText(x, y - 20, C.TEXT.miss, '#9a9a9a', 18);
+        vibrate(6);
+        emit('tap', { miss: true });
+        return;
+      }
+    }
+
     const em = evMods();
     const base = E.touchPower(st).mul(em.touch);
     const crit = Math.random() < E.critChance(st) + em.crit;
@@ -614,12 +732,8 @@ const Game = (function () {
     };
   }
 
-  function doPrestige() {
-    const st = S.state;
-    const info = prestigeInfo();
-    if (!info.unlocked) return false;
-    st.prestige.depth += info.gain;
-    st.prestige.count += 1;
+  /* Shared reset for both prestige layers. */
+  function resetRun(st) {
     st.gold = new BigNumber(0, 0);
     st.world = C.START_WORLD;
     st.maxWorld = C.START_WORLD;
@@ -637,7 +751,188 @@ const Game = (function () {
     }
     S.dynCd = 0;
     if (typeof Events !== 'undefined') Events.reset();
+  }
+
+  function doPrestige() {
+    const st = S.state;
+    const info = prestigeInfo();
+    if (!info.unlocked) return false;
+    st.prestige.depth += info.gain;
+    st.prestige.count += 1;
+    resetRun(st);
     emit('prestige', { depth: st.prestige.depth, gain: info.gain });
+    return true;
+  }
+
+  /* ---------- Prestige 2 ---------- */
+
+  function prestige2Info() {
+    const st = S.state;
+    const gain = Math.max(C.PRESTIGE2.minGain, Math.floor(Math.sqrt(
+      st.prestige.depth * C.PRESTIGE2.depthWeight +
+      (st.maxWorld || 1) * C.PRESTIGE2.worldWeight +
+      (st.stats.bossKills || 0) * C.PRESTIGE2.bossWeight)));
+    return {
+      unlocked: !!st.bosses[C.PRESTIGE2.unlockWorld],
+      gain: gain,
+      core: st.prestige.core,
+      count: st.prestige.coreCount,
+      mult: st.prestige.core * C.PRESTIGE2.bonusPerCore
+    };
+  }
+
+  function doPrestige2() {
+    const st = S.state;
+    const info = prestige2Info();
+    if (!info.unlocked) return false;
+    st.prestige.core += info.gain;
+    st.prestige.coreCount += 1;
+    st.prestige.depth = 0;
+    st.prestige.count += 1;
+    resetRun(st);
+    emit('prestige2', { core: st.prestige.core, gain: info.gain });
+    return true;
+  }
+
+  /* ---------- Daily quests ---------- */
+
+  function dayKey() {
+    const d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+
+  function dailySnapshot(st) {
+    return {
+      taps: st.stats.taps,
+      rocks: st.stats.rocks,
+      bossKills: st.stats.bossKills,
+      events: st.stats.eventsDone,
+      ascensions: st.stats.ascensions,
+      workers: totalWorkers(st),
+      tools: totalToolLevels(st),
+      diamonds: st.stats.diamondsEarned,
+      playTime: st.playTime
+    };
+  }
+
+  function rollDaily(st) {
+    const pool = C.DAILY.pool.slice();
+    const picks = [];
+    while (picks.length < C.DAILY.count && pool.length > 0) {
+      picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    }
+    st.daily = {
+      day: dayKey(),
+      quests: picks.map(function (q) {
+        return { id: q.id, kind: q.kind, target: q.target, name: q.name, desc: q.desc, claimed: false };
+      }),
+      base: dailySnapshot(st)
+    };
+    emit('daily', {});
+  }
+
+  function dailyEnsure() {
+    const st = S.state;
+    if (!st) return false;
+    if (!st.daily || !Array.isArray(st.daily.quests) || st.daily.quests.length !== C.DAILY.count || st.daily.day !== dayKey()) {
+      rollDaily(st);
+      return true;
+    }
+    return false;
+  }
+
+  function dailyProgress(q) {
+    const st = S.state;
+    const b = (st.daily && st.daily.base) || {};
+    let v = 0;
+    switch (q.kind) {
+      case 'taps': v = st.stats.taps - (b.taps || 0); break;
+      case 'rocks': v = st.stats.rocks - (b.rocks || 0); break;
+      case 'bossKills': v = st.stats.bossKills - (b.bossKills || 0); break;
+      case 'events': v = st.stats.eventsDone - (b.events || 0); break;
+      case 'ascensions': v = st.stats.ascensions - (b.ascensions || 0); break;
+      case 'workers': v = totalWorkers(st) - (b.workers || 0); break;
+      case 'toolLevels': v = totalToolLevels(st) - (b.tools || 0); break;
+      case 'diamonds': v = st.stats.diamondsEarned - (b.diamonds || 0); break;
+      case 'playMinutes': v = (st.playTime - (b.playTime || 0)) / 60; break;
+      default: v = 0;
+    }
+    return Math.max(0, Math.min(q.target, v));
+  }
+
+  function dailyInfo() {
+    dailyEnsure();
+    const st = S.state;
+    const now = new Date();
+    const mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    return { quests: st.daily.quests, left: Math.max(0, (mid.getTime() - now.getTime()) / 1000) };
+  }
+
+  function claimDaily(index) {
+    dailyEnsure();
+    const q = S.state.daily.quests[index];
+    if (!q || q.claimed) return false;
+    if (dailyProgress(q) < q.target) return false;
+    q.claimed = true;
+    addDiamonds(C.DAILY.reward);
+    emit('dailyClaim', { quest: q });
+    return true;
+  }
+
+  /* ---------- Diamond shop ---------- */
+
+  function shopEnsure() {
+    const st = S.state;
+    if (!st) return false;
+    if (st.shopDay !== dayKey()) {
+      st.shopDay = dayKey();
+      st.sandStock = C.SHOP.sandStock;
+    }
+    return true;
+  }
+
+  function buySkin(w, s) {
+    const st = S.state;
+    const world = E.worldData(w);
+    if (!world || !world.skins || !world.skins[s]) return false;
+    if (!canSwitch(w)) return false;
+    if (!st.skins[w]) st.skins[w] = {};
+    if (!st.skinUse) st.skinUse = {};
+    if (st.skins[w][s]) {
+      st.skinUse[w] = s;
+      emit('skin', { world: w, skin: s });
+      return true;
+    }
+    const cost = E.skinCost(w);
+    if (st.diamonds.lt(cost)) return false;
+    st.diamonds = st.diamonds.sub(cost);
+    st.skins[w][s] = true;
+    st.skinUse[w] = s;
+    emit('skin', { world: w, skin: s });
+    return true;
+  }
+
+  function buyShop(kind) {
+    shopEnsure();
+    const st = S.state;
+    if (kind === 'sand') {
+      if (st.sandStock <= 0) return false;
+      if (st.diamonds.lt(C.SHOP.sandCost)) return false;
+      st.diamonds = st.diamonds.sub(C.SHOP.sandCost);
+      st.sandStock -= 1;
+      st.timeSand += 1;
+    } else if (kind === 'fragment') {
+      if (st.diamonds.lt(C.SHOP.fragmentCost)) return false;
+      st.diamonds = st.diamonds.sub(C.SHOP.fragmentCost);
+      st.fragments[st.world] = (st.fragments[st.world] || 0) + 1;
+    } else if (kind === 'dynamite') {
+      if (st.diamonds.lt(C.SHOP.dynamiteCost)) return false;
+      st.diamonds = st.diamonds.sub(C.SHOP.dynamiteCost);
+      S.dynCd = 0;
+    } else {
+      return false;
+    }
+    emit('shop', { kind: kind });
     return true;
   }
 
@@ -673,14 +968,38 @@ const Game = (function () {
 
     if (isBossFight()) {
       const b = st.boss;
-      b.timeLeft -= dt;
+      const w = st.world;
+      const world = E.worldData(w);
+      const kind = world.boss.mechanic;
+      const mdef = C.BOSS.mechanics[kind];
+
+      /* final boss: phase 3 makes the timer run faster */
+      const rush = kind === 'final' && finalPhase() === 3 ? mdef.timeRush : 1;
+      b.timeLeft -= dt * rush;
       if (b.timeLeft <= 0) {
         b.timeLeft = 0;
         bossTimerEnd();
       } else {
-        const w = st.world;
-        const world = E.worldData(w);
-        if (world.boss.mechanic === 'shield') {
+        /* parts and gravity timers */
+        if (b.parts) {
+          if (kind === 'legs' && b.legsDown > 0) {
+            b.legsDown -= dt;
+            if (b.legsDown <= 0) {
+              b.legsDown = 0;
+              regrowParts(b);
+            }
+          } else if (kind === 'tentacle' && b.partRegrow > 0) {
+            b.partRegrow -= dt;
+            if (b.partRegrow <= 0) {
+              b.partRegrow = 0;
+              regrowParts(b);
+            }
+          }
+        }
+        if (b.normalLeft > 0) b.normalLeft = Math.max(0, b.normalLeft - dt);
+        if (b.gravCd > 0) b.gravCd = Math.max(0, b.gravCd - dt);
+
+        if (kind === 'shield') {
           b.nextShield -= dt;
           if (b.nextShield <= 0) {
             b.nextShield = C.BOSS.shield.interval;
@@ -688,17 +1007,33 @@ const Game = (function () {
             emit('bossShield');
           }
         }
-        const mdef = C.BOSS.mechanics[world.boss.mechanic];
-        if (mdef) {
+        if (kind === 'final' && finalPhase() === 1) {
+          b.nextShield -= dt;
+          if (b.nextShield <= 0) {
+            b.nextShield = mdef.shieldInterval;
+            b.shieldUntil = Date.now() + mdef.shieldDuration * 1000;
+            emit('bossShield');
+          }
+        }
+
+        /* lava wave: costs 5 seconds of the boss timer */
+        if (kind === 'wave') {
+          b.nextMech -= dt;
+          if (b.nextMech <= 0) {
+            b.nextMech = mdef.interval;
+            b.timeLeft = Math.max(0, b.timeLeft - mdef.timeLoss);
+            emit('bossWave');
+          }
+        } else if (mdef && mdef.interval > 0) {
           if (b.mechLeft > 0) b.mechLeft = Math.max(0, b.mechLeft - dt);
           b.nextMech -= dt;
           if (b.nextMech <= 0) {
             b.nextMech = mdef.interval;
             b.mechLeft = mdef.duration;
-            emit('bossMech', { mechanic: world.boss.mechanic });
+            emit('bossMech', { mechanic: kind });
           }
         }
-        if (world.boss.mechanic === 'dive') {
+        if (kind === 'dive') {
           b.nextDive -= dt;
           if (b.nextDive <= 0) {
             const lampLevel = E.toolLevelTotal(E.toolState(st, w, 1));
@@ -719,6 +1054,7 @@ const Game = (function () {
     if (S.achTimer >= 1) {
       S.achTimer = 0;
       checkAchievements();
+      dailyEnsure();
     }
 
     updateParticles(dt);
@@ -816,8 +1152,12 @@ const Game = (function () {
     if (!S.offlineInfo) return false;
     let gain = S.offlineInfo.gain;
     if (double) {
-      if (S.state.diamonds.lt(C.DIAMONDS.timeSand)) return false;
-      S.state.diamonds = S.state.diamonds.sub(C.DIAMONDS.timeSand);
+      if (S.state.timeSand > 0) {
+        S.state.timeSand -= 1;
+      } else {
+        if (S.state.diamonds.lt(C.DIAMONDS.timeSand)) return false;
+        S.state.diamonds = S.state.diamonds.sub(C.DIAMONDS.timeSand);
+      }
       gain = gain.mul(C.OFFLINE.timeSandMult);
     }
     addGold(gain);
@@ -856,10 +1196,22 @@ const Game = (function () {
     mechActive: mechActive,
     bossFrozen: bossFrozen,
     clearBossMech: clearBossMech,
+    mechMult: mechMult,
+    finalPhase: finalPhase,
+    aliveParts: aliveParts,
     checkAchievements: checkAchievements,
     achValue: achValue,
     prestigeInfo: prestigeInfo,
     doPrestige: doPrestige,
+    prestige2Info: prestige2Info,
+    doPrestige2: doPrestige2,
+    dailyInfo: dailyInfo,
+    dailyEnsure: dailyEnsure,
+    dailyProgress: dailyProgress,
+    claimDaily: claimDaily,
+    shopEnsure: shopEnsure,
+    buySkin: buySkin,
+    buyShop: buyShop,
     currentHp: currentHp,
     currentMaxHp: currentMaxHp,
     isBossFight: isBossFight,
