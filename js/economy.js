@@ -148,6 +148,16 @@ const Economy = (function () {
       b.worker += p;
     }
 
+    /* prestige 2: permanent core bonus */
+    const core = (state.prestige && state.prestige.core) || 0;
+    if (core > 0) {
+      const p = core * C.PRESTIGE2.bonusPerCore;
+      b.gold += p;
+      b.touch += p;
+      b.worker += p;
+      b.autoTap += core * C.PRESTIGE2.autoTapPerCore;
+    }
+
     /* permanent bonus: maxed tool line in any world */
     let maxedLines = 0;
     for (let i = 1; i <= C.WORLD_COUNT; i++) {
@@ -285,6 +295,42 @@ const Economy = (function () {
     return first ? C.BOSS.firstDiamondsPerWorld * w : C.BOSS.repeatDiamonds;
   }
 
+  /* ---------- Collection and shop ---------- */
+
+  function skinCost(w) {
+    return C.DIAMONDS.cosmeticBase + C.DIAMONDS.cosmeticPerWorld * (w - 1);
+  }
+
+  /* 18 items per world: 6 workers, 6 tools, building, relic, boss, 3 skins */
+  function collectionItems(state, w) {
+    const world = worldData(w);
+    const list = [];
+    const workers = state.workers[w] || [];
+    const tools = state.tools[w] || [];
+    const skins = (state.skins || {})[w] || {};
+    for (let i = 0; i < C.WORKER_TYPES.length; i++) {
+      list.push({ type: 'worker', name: world.workers[i], got: (workers[i] || 0) > 0 });
+    }
+    for (let i = 0; i < C.TOOL_LINES.length; i++) {
+      const t = tools[i];
+      list.push({ type: 'tool', name: world.tools[i], got: !!t && t.t === C.MAX_TIER, sub: !!t ? C.TOOL_TIERS[t.t] : '' });
+    }
+    list.push({ type: 'building', name: world.building.name, got: (state.buildings[w] || 0) > 0 });
+    list.push({ type: 'relic', name: world.relic.name, got: !!state.relics[w] });
+    list.push({ type: 'boss', name: world.boss.name, got: !!state.bosses[w] });
+    for (let s = 0; s < world.skins.length; s++) {
+      list.push({ type: 'skin', name: world.skins[s], got: !!skins[s] });
+    }
+    return list;
+  }
+
+  function collectionCount(state, w) {
+    const list = collectionItems(state, w);
+    let n = 0;
+    for (let i = 0; i < list.length; i++) if (list[i].got) n += 1;
+    return n;
+  }
+
   /* ---------- Completion ---------- */
 
   function completion(state) {
@@ -345,6 +391,9 @@ const Economy = (function () {
     rockResource: rockResource,
     worldGateCost: worldGateCost,
     bossDiamonds: bossDiamonds,
+    skinCost: skinCost,
+    collectionItems: collectionItems,
+    collectionCount: collectionCount,
     completion: completion
   };
 })();

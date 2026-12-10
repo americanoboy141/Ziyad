@@ -26,6 +26,11 @@ const Save = (function () {
         nextDive: st.boss.nextDive,
         mechLeft: st.boss.mechLeft || 0,
         nextMech: st.boss.nextMech || 0,
+        legsDown: st.boss.legsDown || 0,
+        partRegrow: st.boss.partRegrow || 0,
+        normalLeft: st.boss.normalLeft || 0,
+        gravCd: st.boss.gravCd || 0,
+        parts: st.boss.parts ? st.boss.parts.map(function (p) { return p.toString(); }) : null,
         repeat: !!st.boss.repeat
       };
     }
@@ -85,7 +90,12 @@ const Save = (function () {
     if (raw.bosses) Object.keys(raw.bosses).forEach(function (w) { st.bosses[w] = !!raw.bosses[w]; });
     if (raw.relics) Object.keys(raw.relics).forEach(function (w) { st.relics[w] = !!raw.relics[w]; });
     if (raw.friends) Object.keys(raw.friends).forEach(function (w) { st.friends[w] = !!raw.friends[w]; });
-    if (raw.skins) st.skins = raw.skins;
+    if (raw.skins) {
+      Object.keys(raw.skins).forEach(function (w) { st.skins[w] = raw.skins[w] || {}; });
+    }
+    if (raw.skinUse) {
+      Object.keys(raw.skinUse).forEach(function (w) { st.skinUse[w] = Math.max(0, Number(raw.skinUse[w]) || 0); });
+    }
     if (raw.gatePaid) st.gatePaid = raw.gatePaid;
     if (raw.firstRock) st.firstRock = raw.firstRock;
     st.achievements = Array.isArray(raw.achievements) ? raw.achievements.slice(0, 500) : [];
@@ -93,7 +103,28 @@ const Save = (function () {
     if (raw.prestige) {
       st.prestige.count = Math.max(0, Number(raw.prestige.count) || 0);
       st.prestige.depth = Math.max(0, Number(raw.prestige.depth) || 0);
+      st.prestige.core = Math.max(0, Number(raw.prestige.core) || 0);
+      st.prestige.coreCount = Math.max(0, Number(raw.prestige.coreCount) || 0);
     }
+    if (raw.daily && Array.isArray(raw.daily.quests)) {
+      st.daily = {
+        day: String(raw.daily.day || ''),
+        quests: raw.daily.quests.slice(0, C.DAILY.count).map(function (q) {
+          return {
+            id: String(q.id || ''),
+            kind: String(q.kind || ''),
+            target: Math.max(1, Number(q.target) || 1),
+            name: String(q.name || ''),
+            desc: String(q.desc || ''),
+            claimed: !!q.claimed
+          };
+        }),
+        base: raw.daily.base || {}
+      };
+    }
+    st.shopDay = String(raw.shopDay || '');
+    st.sandStock = Math.max(0, Math.min(C.SHOP.sandStock, Number(raw.sandStock) || 0));
+    st.timeSand = Math.max(0, Number(raw.timeSand) || 0);
     if (raw.stats) {
       st.stats.taps = Number(raw.stats.taps) || 0;
       st.stats.crits = Number(raw.stats.crits) || 0;
@@ -121,6 +152,11 @@ const Save = (function () {
         nextDive: C.BOSS.dive.interval,
         mechLeft: Number(raw.boss.mechLeft) || 0,
         nextMech: Number(raw.boss.nextMech) || 0,
+        legsDown: Number(raw.boss.legsDown) || 0,
+        partRegrow: Number(raw.boss.partRegrow) || 0,
+        normalLeft: Number(raw.boss.normalLeft) || 0,
+        gravCd: Number(raw.boss.gravCd) || 0,
+        parts: Array.isArray(raw.boss.parts) ? raw.boss.parts.map(function (p) { return BigNumber.from(p); }) : null,
         repeat: !!raw.boss.repeat
       };
     }
