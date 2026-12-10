@@ -24,6 +24,8 @@ const Save = (function () {
         shieldUntil: st.boss.shieldUntil,
         nextShield: st.boss.nextShield,
         nextDive: st.boss.nextDive,
+        mechLeft: st.boss.mechLeft || 0,
+        nextMech: st.boss.nextMech || 0,
         repeat: !!st.boss.repeat
       };
     }
@@ -87,10 +89,19 @@ const Save = (function () {
     if (raw.gatePaid) st.gatePaid = raw.gatePaid;
     if (raw.firstRock) st.firstRock = raw.firstRock;
     st.achievements = Array.isArray(raw.achievements) ? raw.achievements.slice(0, 500) : [];
+    st.maxWorld = Math.min(C.WORLD_COUNT, Math.max(1, Number(raw.maxWorld) || st.world));
+    if (raw.prestige) {
+      st.prestige.count = Math.max(0, Number(raw.prestige.count) || 0);
+      st.prestige.depth = Math.max(0, Number(raw.prestige.depth) || 0);
+    }
     if (raw.stats) {
       st.stats.taps = Number(raw.stats.taps) || 0;
       st.stats.crits = Number(raw.stats.crits) || 0;
       st.stats.bossKills = Number(raw.stats.bossKills) || 0;
+      st.stats.rocks = Number(raw.stats.rocks) || 0;
+      st.stats.ascensions = Number(raw.stats.ascensions) || 0;
+      st.stats.eventsDone = Number(raw.stats.eventsDone) || 0;
+      st.stats.diamondsEarned = Number(raw.stats.diamondsEarned) || 0;
       st.stats.gold = BigNumber.from(raw.stats.gold);
       st.stats.bestDps = BigNumber.from(raw.stats.bestDps);
     }
@@ -108,6 +119,8 @@ const Save = (function () {
         shieldUntil: 0,
         nextShield: C.BOSS.shield.interval,
         nextDive: C.BOSS.dive.interval,
+        mechLeft: Number(raw.boss.mechLeft) || 0,
+        nextMech: Number(raw.boss.nextMech) || 0,
         repeat: !!raw.boss.repeat
       };
     }
@@ -123,10 +136,7 @@ const Save = (function () {
   /* Older versions can be upgraded here */
   function migrate(st, fromVersion) {
     if (fromVersion === C.VERSION) { st.v = C.VERSION; return st; }
-    if (fromVersion < 1) {
-      st.v = C.VERSION;
-      return st;
-    }
+    /* new fields already have their defaults from Game.newState() */
     st.v = C.VERSION;
     return st;
   }
@@ -192,3 +202,5 @@ const Save = (function () {
     decode: decode
   };
 })();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = Save;
