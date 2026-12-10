@@ -1,7 +1,7 @@
 /* Gold Miner Idle - CONFIG
    Every number, name and story text lives here. No hardcoded numbers in code. */
 const CONFIG = {
-  VERSION: 2,
+  VERSION: 3,
   SAVE_KEY: 'goldminer_idle_save',
   BACKUP_KEY: 'goldminer_idle_backup',
   SAVE_INTERVAL_MS: 5000,
@@ -113,7 +113,14 @@ const CONFIG = {
       armor: { interval: 12, duration: 6, damageMult: 0.3 },
       gas: { interval: 16, duration: 6, damageMult: 0.6 },
       gold: { interval: 15, duration: 4, damageMult: 0.1 },
-      freeze: { interval: 14, duration: 3, damageMult: 0 }
+      freeze: { interval: 14, duration: 3, damageMult: 0 },
+      /* Stage 3 mechanics for worlds 7-12 */
+      legs: { interval: 0, duration: 0, damageMult: 0.2, parts: 4, partHpPct: 0.10, brokenTime: 8 },
+      wave: { interval: 20, duration: 0, damageMult: 1, timeLoss: 5 },
+      tentacle: { interval: 0, duration: 0, damageMult: 0.15, parts: 8, partHpPct: 0.07, regrow: 10, bodyPerPart: 0.09 },
+      bird: { interval: 12, duration: 4, damageMult: 1, playerMult: 2, sway: 0.3 },
+      gravity: { interval: 0, duration: 0, damageMult: 1, missChance: 0.5, fixDuration: 5, fixCooldown: 14 },
+      final: { interval: 0, duration: 0, damageMult: 1, cloneMult: 0.5, timeRush: 1.5, phase2: 0.66, phase3: 0.33, shieldInterval: 12, shieldDuration: 3, shieldMult: 0.5 }
     }
   },
 
@@ -124,6 +131,45 @@ const CONFIG = {
     worldWeight: 1,
     bonusPerDepth: 0.10,
     minGain: 1
+  },
+
+  /* Stage 3: Prestige 2 "Nüvəyə Qovuşma" */
+  PRESTIGE2: {
+    unlockWorld: 10,
+    depthWeight: 0.5,
+    worldWeight: 2,
+    bossWeight: 1,
+    bonusPerCore: 0.25,
+    autoTapPerCore: 0.5,
+    minGain: 1
+  },
+
+  /* Stage 3: daily quests. Progress is a delta from the start of the day. */
+  DAILY: {
+    count: 3,
+    reward: 3,
+    pool: [
+      { id: 'qTap300', kind: 'taps', target: 300, name: 'Sürətli Əl', desc: '300 dəfə toxun' },
+      { id: 'qTap1000', kind: 'taps', target: 1000, name: 'Qazma Marafonu', desc: '1 000 dəfə toxun' },
+      { id: 'qRock10', kind: 'rocks', target: 10, name: 'Daş Qıran', desc: '10 qaya qır' },
+      { id: 'qRock40', kind: 'rocks', target: 40, name: 'Karxana Günü', desc: '40 qaya qır' },
+      { id: 'qBoss1', kind: 'bossKills', target: 1, name: 'Boss Ovçusu', desc: '1 boss yen' },
+      { id: 'qBoss3', kind: 'bossKills', target: 3, name: 'Boss Ustası', desc: '3 boss yen' },
+      { id: 'qEvent2', kind: 'events', target: 2, name: 'Hadisə İzləyicisi', desc: '2 hadisə yaşa' },
+      { id: 'qAscend1', kind: 'ascensions', target: 1, name: 'Dərəcə Günü', desc: '1 dəfə dərəcə yüksəlt' },
+      { id: 'qWorker20', kind: 'workers', target: 20, name: 'Briqada Günü', desc: '20 işçi al' },
+      { id: 'qTool10', kind: 'toolLevels', target: 10, name: 'Alət Qulluqçusu', desc: '10 alət səviyyəsi al' },
+      { id: 'qDia10', kind: 'diamonds', target: 10, name: 'Almaz Yığan', desc: '10 almaz qazan' },
+      { id: 'qTime15', kind: 'playMinutes', target: 15, name: 'Sadiq Qazıcı', desc: '15 dəqiqə oyna' }
+    ]
+  },
+
+  /* Stage 3: diamond shop. Skin prices come from DIAMONDS.cosmetic*. */
+  SHOP: {
+    sandCost: 25,
+    sandStock: 5,
+    fragmentCost: 10,
+    dynamiteCost: 5
   },
 
   /* Stage 2: first 60 achievements */
@@ -308,7 +354,22 @@ const CONFIG = {
     events: 'Hadisə', eventEnd: 'bitir', eventStart: 'Hadisə başladı!',
     gasClear: 'Qazı təmizlə', freezeBreak: 'Atəş Daşı',
     bossArmor: 'Zireh!', bossFrozen: 'DONDU!',
-    achProgress: 'İrəliləyiş', achDone: 'Tamamlandı', achReward: 'Mükafat'
+    achProgress: 'İrəliləyiş', achDone: 'Tamamlandı', achReward: 'Mükafat',
+    gravityFix: 'Qravitasiyanı söndür', gravOff: 'Qravitasiya söndü',
+    miss: 'BURAX!', waveWarn: 'Lava dalğası! Vaxt -5 san', legsDown: 'Ayaqlar qırıldı!',
+    parts: 'hissə', phase: 'Mərhələ', lightning: 'Şimşək!',
+    daily: 'Günlük tapşırıqlar', dailyClaim: 'Al', dailyDone: 'Alındı', dailyLeft: 'qalıb',
+    shop: 'Almaz mağazası', shopOwned: 'Var', shopUse: 'Seç', shopActive: 'Aktiv',
+    sandItem: 'Vaxt Qumu', sandDesc: 'Offline qazancı 2x etmək üçün 1 ədəd',
+    fragItem: 'Fraqment', fragDesc: 'Cari dünyaya 1 fraqment',
+    dynItem: 'Dinamit soyuması', dynDesc: 'Dinamiti dərhal hazır et',
+    stock: 'Qalan', notEnoughDia: 'Almaz çatmır', bought: 'Alındı',
+    core: 'Nüvə', coreBonus: 'Nüvə bonusu', coreGain: 'Qazanılacaq nüvə',
+    coreLocked: 'Dünya 10 bossunu yen ki, açılsın',
+    prestige2: 'Nüvəyə Qovuşma',
+    coreConfirm: 'Bütün dərinlik və dünya irəliləyişi sıfırlanır. Nüvə, almaz, relik, dost, skin və uğurlar qalır.',
+    collectionHint: 'Hər dünyada 18 element',
+    storyRead: 'Hekayə', storyBook: 'Hekayə kitabı'
   },
 
   WORLDS: [],
