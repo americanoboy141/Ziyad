@@ -1,7 +1,7 @@
 /* Gold Miner Idle - CONFIG
    Every number, name and story text lives here. No hardcoded numbers in code. */
 const CONFIG = {
-  VERSION: 3,
+  VERSION: 4,
   SAVE_KEY: 'goldminer_idle_save',
   BACKUP_KEY: 'goldminer_idle_backup',
   SAVE_INTERVAL_MS: 5000,
@@ -86,19 +86,26 @@ const CONFIG = {
   ROCK: {
     baseHP: 3000,
     hpGrowth: 2.4,
-    bossHPMult: 4,
+    /* Boss HP is a share of the level-10 rock HP. Stage 4 calibrates this
+       share per world in BALANCE.bossHpMult. This value is the fallback. */
+    bossHPMult: 0.005,
     bossBaseTime: 60,
     resourceBase: 1,
     resourcePerLevels: 3,
     bossResourceMult: 5
   },
 
-  /* Stage 1 tuning from js/sim.js. The plan's starting values (300 / 1.6)
-     finished world 1 in 0.84 h and world 2 in 0.64 h. These values give about
-     6.7 h and 17.2 h of active play (target 10 h and 15 h, total 25 h).
-     Stage 4 will re-calibrate all 12 worlds to 360 h. */
+  /* Stage 4 calibration. The simulator in js/sim.js measures 358.6 h of
+     active play for all 12 worlds (target 360 h, tolerance 10%).
+     goldRate: gold you get for 1 point of damage. It sets the pace of a world.
+     bossHpMult: boss HP as a share of the level-10 rock HP. It keeps the boss
+     fight fair when the pace changes. */
   BALANCE: {
-    worldHpMult: [1, 4, 5.3, 6.7, 8, 8, 8, 9.3, 9.3, 10.7, 12, 12]
+    worldHpMult: [1, 4, 5.3, 6.7, 8, 8, 8, 9.3, 9.3, 10.7, 12, 12],
+    goldRate: [0.060106, 0.044978, 0.036482, 0.027241, 0.022732, 0.017737,
+      0.017774, 0.015261, 0.014925, 0.013206, 0.01087, 0.006398],
+    bossHpMult: [0.002504, 0.001865, 0.001268, 0.001053, 0.000882, 0.000991,
+      0.000991, 0.000856, 0.000827, 0.00074, 0.000681, 0.000532]
   },
 
   BOSS: {
