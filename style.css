@@ -169,7 +169,7 @@ body {
 
 .boss-bar { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
 .boss-bar.hidden { display: none; }
-.boss-name { font-size: 10px; font-weight: 800; color: var(--red); white-space: nowrap; }
+.boss-name { font-size: 10px; font-weight: 800; color: var(--red); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62%; }
 .boss-track { flex: 1; height: 7px; background: #140f0b; border-radius: 4px; overflow: hidden; border: 1px solid var(--line); }
 .boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #e8604c, #ffb08a); }
 .boss-time { font-size: 10px; color: var(--red); width: 30px; text-align: right; }
@@ -186,8 +186,8 @@ body {
 
 .tab {
   flex: 1;
-  padding: 10px 2px;
-  font-size: 11px;
+  padding: 10px 1px;
+  font-size: 10.5px;
   font-weight: 700;
   background: transparent;
   border: 0;
@@ -303,6 +303,56 @@ body {
 .wide-btn.off { filter: grayscale(1) brightness(.55); }
 .wide-btn.danger { background: linear-gradient(180deg, #e8604c, #a53122); color: #fff; border-color: #c04433; }
 .wide-btn.prestige { background: linear-gradient(180deg, #b18cff, #6a3fd6); color: #12061f; border-color: #7d4ce0; }
+
+/* ---------- collection book ---------- */
+
+.book-world {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 10px;
+  margin-bottom: 7px;
+  background: var(--panel);
+}
+.book-world.locked { opacity: .55; }
+.book-head { display: flex; justify-content: space-between; font-size: 12px; }
+.book-head span { font-size: 10px; color: var(--gold2); }
+.book-bar { height: 5px; margin-top: 6px; background: #140f0b; border-radius: 3px; overflow: hidden; }
+.book-fill { height: 100%; background: linear-gradient(90deg, #6fc7e8, #b18cff); }
+.book-items { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+.book-item {
+  font-size: 9.5px;
+  color: #6b5a4a;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 2px 5px;
+}
+.book-item.got { color: var(--text); border-color: #6b4c2a; background: #2b2016; }
+.book-story { margin-top: 8px; padding: 7px; font-size: 11px; }
+
+/* ---------- daily quests ---------- */
+
+.daily-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.daily-row:first-of-type { border-top: 0; }
+.daily-main { flex: 1; min-width: 0; }
+.daily-name { font-size: 12px; font-weight: 700; }
+.daily-desc { font-size: 10px; color: var(--muted); margin-top: 1px; }
+.daily-done { font-size: 10px; font-weight: 700; color: var(--green); }
+
+/* ---------- diamond shop ---------- */
+
+.shop-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.shop-row:first-of-type { border-top: 0; }
+.shop-main { flex: 1; min-width: 0; }
+.shop-name { flex: 1; font-size: 12px; font-weight: 700; }
+.shop-desc { font-size: 10px; color: var(--muted); margin-top: 1px; }
+.shop-row .chip { flex: 0 0 auto; min-width: 74px; }
+.shop-row .buy-btn { min-width: 74px; }
 
 /* ---------- achievements ---------- */
 
