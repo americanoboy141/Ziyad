@@ -139,6 +139,15 @@ const Economy = (function () {
       if (f.all) { b.gold += f.all; b.touch += f.all; b.worker += f.all; }
     }
 
+    /* prestige 1: permanent depth bonus */
+    const depth = (state.prestige && state.prestige.depth) || 0;
+    if (depth > 0) {
+      const p = depth * C.PRESTIGE.bonusPerDepth;
+      b.gold += p;
+      b.touch += p;
+      b.worker += p;
+    }
+
     /* permanent bonus: maxed tool line in any world */
     let maxedLines = 0;
     for (let i = 1; i <= C.WORLD_COUNT; i++) {
