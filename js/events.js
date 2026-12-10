@@ -57,7 +57,7 @@ const Events = (function () {
       st.diamonds = st.diamonds.add(amount);
       st.stats.diamondsEarned += amount;
     } else if (ev.instant === 'gold') {
-      const amount = E.totalDps(st).mul(C.EVENTS.instantGoldSeconds);
+      const amount = E.totalDps(st).mul(C.EVENTS.instantGoldSeconds).mul(E.goldRate(st.world));
       st.gold = st.gold.add(amount);
       st.stats.gold = st.stats.gold.add(amount);
     }
