@@ -31,9 +31,26 @@
 - Yaddaş versiyası 2: `prestige`, `maxWorld`, yeni statistika sahələri (qırılan qaya, yüksəltmə, hadisə, qazanılan almaz) və boss mexanika vaxtı saxlanılır.
 - Brauzer yoxlaması: 60 uğur siyahısı çəkilir, hadisə lövhəsi və «Qazı təmizlə» / «Atəş Daşı» düymələri işləyir, prestij modalı irəliləyişi sıfırlayır. `node --check` bütün fayllarda keçir.
 
+## Mərhələ 3 — tamamlandı
+
+- Dünya 7–12 tam oynanılır: Kristal Mağaralar, Lava Dərinlikləri, Dəniz Dibi Mədəni, Göy Adaları, Ay Mədəni, Kainat Nüvəsi
+- Yeni boss mexanikaları (`CONFIG.BOSS.mechanics`):
+  - Kristal Hörümçək — 4 ayaq. Ayaqlar diri ikən gövdə zərəri 80% azalır. Hamısı qırılanda 8 saniyə tam zərər, sonra ayaqlar təzələnir
+  - Lava Titan — hər 20 saniyədə lava dalğası boss vaxtından 5 saniyə aparır
+  - Nəhəng Kraken — 8 qol. Qolların sayı azaldıqca gövdəyə zərər artır; hamısı qırılanda 10 saniyə sonra təzələnir
+  - Ulduz Quşu — ekranda yellənir, şimşək anında zərəri 2x edir
+  - Ay Robotu — toxunuşların yarısı boşa gedir; «Qravitasiyanı söndür» düyməsi 5 saniyə normal rejim verir
+  - Nüvə Keşikçisi — 3 mərhələ: qalxan, kopyalar (zərər yarı), zaman ləngiməsi (boss vaxtı 1.5x sürətli)
+- Prestij 2 «Nüvəyə Qovuşma» (`CONFIG.PRESTIGE2`): Dünya 10 bossundan sonra açılır. Dərinlik və dünya irəliləyişi sıfırlanır; hər nüvə bütün gəlirə +25% və avto-toxunuşa +0.5/san verir. Almaz, relik, dost, skin, uğurlar qalır.
+- Kolleksiya kitabı: yeni «Kitab» tabı. Hər dünya üçün 18 element (6 işçi, 6 alət, bina, relik, boss, 3 skin) — cəmi 216. Hər dünyanın hekayəsi buradan oxunur.
+- Günlük tapşırıqlar (`CONFIG.DAILY`): gündə 3 tapşırıq, 12 tapşırıq hovuzundan seçilir, hər biri 3 almaz verir. Gün dəyişəndə avtomatik yenilənir.
+- Almaz mağazası (`CONFIG.SHOP`): cari dünyanın 3 skini, Vaxt Qumu (gündə 5 ədəd), fraqment və dinamit soyuması. Skin seçiləndə qayanın rəngi dəyişir.
+- Hekayə pəncərələri: yeni dünya açılanda, Kitab tabında hər dünya üçün «Hekayə» düyməsi ilə.
+- Yaddaş versiyası 3: `prestige.core`, `daily`, `skins`/`skinUse`, mağaza ehtiyatı, boss hissələri (ayaq/qol HP) saxlanılır.
+- Yoxlama: `node --check` bütün fayllarda keçir; 45 Node yoxlaması (günlük, mağaza, skin, 6 yeni boss mexanikası, Prestij 2, yaddaş) keçir; brauzerde Kitab tabı 12 dünya / 216 element göstərir, hekayə modalı, skin alışı, günlük mükafat, qravitasiya düyməsi və ayaq qırılması işləyir.
+
 ### Qalan (növbəti mərhələlər)
 
-- Mərhələ 3: Dünya 7–12, Prestij 2, bütün boss mexanikaları, kolleksiya kitabı, günlük tapşırıqlar, Almaz mağazası, hekayə pəncərələri (12 dünyanın tam mətni artıq `config.js`-dədir)
 - Mərhələ 4: tam balans kalibrasiyası (360 saat), performans, README
 - Mərhələ 5: Android APK
 
@@ -60,7 +77,7 @@ CƏMİ | 25.0 | 23.87 | -4.5%
 
 Cəmi hədəfə yaxındır. Dünya 1 sürətli, Dünya 2 yavaşdır. Mərhələ 4 hər dünyanı ayrıca tənzimləyəcək. Offline qazanc simulyatorda yoxdur, ona görə real oyun bundan bir az sürətli olacaq.
 
-## Fayl quruluşu (Mərhələ 2)
+## Fayl quruluşu (Mərhələ 3)
 
 ```
 index.html
