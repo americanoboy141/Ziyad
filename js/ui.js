@@ -89,16 +89,41 @@ const UI = (function () {
     return pts;
   }
 
-  function drawRockShape(ctx, cx, cy, radius, world, isBoss, hpRatio) {
+  /* ---------- Skin colors ---------- */
+
+  function hexRgb(hex) {
+    const h = String(hex).replace('#', '');
+    const full = h.length === 3 ? h[0] + h[0] + h[1] + h[1] + h[2] + h[2] : h;
+    const v = parseInt(full, 16);
+    return { r: (v >> 16) & 255, g: (v >> 8) & 255, b: v & 255 };
+  }
+
+  function mixColor(a, b, t) {
+    const x = hexRgb(a);
+    const y = hexRgb(b);
+    function part(p, q) { return Math.round(p + (q - p) * t).toString(16).padStart(2, '0'); }
+    return '#' + part(x.r, y.r) + part(x.g, y.g) + part(x.b, y.b);
+  }
+
+  function skinColors(world, skin) {
+    if (!skin) return { rock1: world.colors.rock1, rock2: world.colors.rock2 };
+    if (skin === 1) {
+      return { rock1: mixColor(world.colors.rock1, '#ffffff', 0.28), rock2: mixColor(world.colors.rock2, '#ffffff', 0.18) };
+    }
+    return { rock1: mixColor(world.colors.rock1, world.colors.accent, 0.38), rock2: mixColor(world.colors.rock2, world.colors.accent, 0.28) };
+  }
+
+  function drawRockShape(ctx, cx, cy, radius, world, isBoss, hpRatio, colors) {
     const st = Game.state();
     const seed = isBoss ? world.id * 77 + 13 : world.id * 31 + Math.floor(st.progress[world.id] ? st.progress[world.id].level : 1) * 7;
     const pts = rockPoints(seed, radius);
     ctx.save();
     ctx.translate(cx, cy);
 
+    const rock = colors || world.colors;
     const g = ctx.createLinearGradient(-radius, -radius, radius, radius);
-    g.addColorStop(0, world.colors.rock1);
-    g.addColorStop(1, world.colors.rock2);
+    g.addColorStop(0, rock.rock1);
+    g.addColorStop(1, rock.rock2);
     ctx.beginPath();
     pts.forEach(function (p, i) { if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
     ctx.closePath();
@@ -160,6 +185,51 @@ const UI = (function () {
     ctx.restore();
   }
 
+  function drawBossParts(ctx, cx, cy, radius, world) {
+    const b = Game.state().boss;
+    if (!b || !b.parts) return;
+    const kind = Game.bossMechanic();
+    const n = b.parts.length;
+    for (let i = 0; i < n; i++) {
+      const alive = b.parts[i].m > 0;
+      const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(a);
+      ctx.globalAlpha = alive ? 0.9 : 0.22;
+      ctx.strokeStyle = alive ? world.colors.accent : '#5a5a5a';
+      ctx.lineWidth = kind === 'legs' ? 6 : 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      if (kind === 'legs') {
+        ctx.lineTo(radius * 0.7, radius * 0.15);
+        ctx.lineTo(radius * 1.35, radius * 0.55);
+      } else {
+        ctx.quadraticCurveTo(radius * 0.8, -radius * 0.4, radius * 1.25, radius * 0.55);
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(radius * (kind === 'legs' ? 1.35 : 1.25), radius * 0.55, kind === 'legs' ? 5 : 8, 0, Math.PI * 2);
+      ctx.fillStyle = alive ? world.colors.accent : '#5a5a5a';
+      ctx.fill();
+      ctx.restore();
+    }
+    /* final boss phase 2: two clones */
+    if (kind === 'final' && Game.finalPhase() === 2) {
+      for (let k = 1; k <= 2; k++) {
+        ctx.save();
+        ctx.globalAlpha = 0.25;
+        ctx.translate(cx + (k === 1 ? -1 : 1) * radius * 1.35, cy - radius * 0.15);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.45, 0, Math.PI * 2);
+        ctx.fillStyle = world.colors.rock1;
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
   function draw() {
     const st = Game.state();
     if (!st || !U.ctx) return;
@@ -193,9 +263,12 @@ const UI = (function () {
       ctx.globalAlpha = 1;
     }
 
-    const cx = W / 2;
+    let cx = W / 2;
     const cy = H * 0.52;
     const radius = Math.min(W, H) * 0.31;
+    if (Game.isBossFight() && Game.bossMechanic() === 'bird') {
+      cx += Math.sin(performance.now() / 900) * W * C.BOSS.mechanics.bird.sway;
+    }
     let shakeX = 0, shakeY = 0;
     if (Game.S.shake > 0) {
       shakeX = (Math.random() - 0.5) * Game.S.shake;
@@ -215,9 +288,13 @@ const UI = (function () {
     const maxHp = Game.currentMaxHp();
     const ratio = maxHp.isZero() ? 0 : Math.max(0, Math.min(1, hp.div(maxHp).toNumber()));
 
+    const skin = (st.skinUse && st.skinUse[st.world]) || 0;
+    const colors = skinColors(world, skin);
+
     ctx.save();
     ctx.translate(shakeX, shakeY);
-    drawRockShape(ctx, cx, cy, radius, world, isBoss, ratio);
+    drawRockShape(ctx, cx, cy, radius, world, isBoss, ratio, colors);
+    if (isBoss) drawBossParts(ctx, cx, cy, radius, world);
     ctx.restore();
 
     /* particles */
@@ -286,7 +363,14 @@ const UI = (function () {
     if (boss) {
       const b = st.boss;
       U.els.bossWrap.classList.remove('hidden');
-      U.els.bossName.textContent = world.boss.name;
+      let bossLabel = world.boss.name;
+      const mechKind = Game.bossMechanic();
+      if ((mechKind === 'legs' || mechKind === 'tentacle') && b.parts) {
+        bossLabel += ' · ' + Game.aliveParts(b) + '/' + b.parts.length + ' ' + T.parts;
+      } else if (mechKind === 'final') {
+        bossLabel += ' · ' + T.phase + ' ' + Game.finalPhase() + '/3';
+      }
+      U.els.bossName.textContent = bossLabel;
       U.els.bossTime.textContent = Math.max(0, b.timeLeft).toFixed(0) + 's';
       U.els.bossFill.style.width = Math.max(0, (b.timeLeft / b.maxTime) * 100).toFixed(1) + '%';
     } else {
@@ -299,11 +383,12 @@ const UI = (function () {
 
     updateEventBanner();
 
-    /* boss mechanic action button (gas / freeze) */
+    /* boss mechanic action button (gas / freeze / gravity) */
     const mech = boss ? Game.bossMechanic() : null;
-    const showAction = !!boss && Game.mechActive() && (mech === 'gas' || mech === 'freeze');
+    const showGrav = !!boss && mech === 'gravity' && st.boss.normalLeft <= 0 && st.boss.gravCd <= 0;
+    const showAction = (!!boss && Game.mechActive() && (mech === 'gas' || mech === 'freeze')) || showGrav;
     U.els.bossAction.classList.toggle('hidden', !showAction);
-    if (showAction) U.els.bossAction.textContent = mech === 'gas' ? T.gasClear : T.freezeBreak;
+    if (showAction) U.els.bossAction.textContent = showGrav ? T.gravityFix : (mech === 'gas' ? T.gasClear : T.freezeBreak);
   }
 
   function updateEventBanner() {
@@ -540,6 +625,103 @@ const UI = (function () {
     return html + '</div>';
   }
 
+  function prestige2Card() {
+    const info = Game.prestige2Info();
+    let html = '<div class="section-title">' + T.prestige2 + '</div><div class="card">' +
+      '<div class="card-line"><span>' + T.core + '</span><b>' + info.core + '</b></div>' +
+      '<div class="card-line"><span>' + T.coreBonus + '</span><b>+' + Math.round(info.mult * 100) + '%</b></div>';
+    if (info.unlocked) {
+      html += '<div class="card-line"><span>' + T.coreGain + '</span><b>+' + info.gain + '</b></div>' +
+        '<button class="wide-btn prestige" data-act="prestige2">' + T.prestige2 + '</button>' +
+        '<div class="note">' + esc(T.coreConfirm) + '</div>';
+    } else {
+      html += '<div class="note">' + esc(T.coreLocked) + '</div>';
+    }
+    return html + '</div>';
+  }
+
+  function dailyCard() {
+    const info = Game.dailyInfo();
+    const hours = Math.floor(info.left / 3600);
+    const mins = Math.floor((info.left % 3600) / 60);
+    let html = '<div class="section-title">' + T.daily + '</div><div class="card">' +
+      '<div class="card-line"><span>' + T.dailyLeft + '</span><b>' + hours + ' s ' + mins + ' dəq</b></div>';
+    for (let i = 0; i < info.quests.length; i++) {
+      const q = info.quests[i];
+      const p = Game.dailyProgress(q);
+      const done = p >= q.target;
+      html += '<div class="daily-row">' +
+        '<div class="daily-main">' +
+        '<div class="daily-name">' + esc(q.name) + '</div>' +
+        '<div class="daily-desc">' + esc(q.desc) + ' · ' + Math.floor(p) + '/' + q.target + '</div>' +
+        '<div class="ach-bar"><div class="ach-fill" style="width:' + Math.min(100, (p / q.target) * 100).toFixed(0) + '%"></div></div>' +
+        '</div>' +
+        (q.claimed ? '<span class="daily-done">' + T.dailyDone + '</span>'
+          : '<button class="buy-btn' + (done ? '' : ' off') + '" data-act="daily" data-i="' + i + '">+' + C.DAILY.reward + '</button>') +
+        '</div>';
+    }
+    return html + '</div>';
+  }
+
+  function shopItemRow(name, desc, cost, kind, stock) {
+    return '<div class="shop-row">' +
+      '<div class="shop-main"><div class="shop-name">' + esc(name) + '</div>' +
+      '<div class="shop-desc">' + esc(desc) + (stock === undefined ? '' : ' · ' + T.stock + ': ' + stock) + '</div></div>' +
+      '<button class="buy-btn' + (stock === 0 ? ' off' : '') + '" data-act="shop" data-v="' + kind + '">' + cost + ' ' + T.diamonds + '</button>' +
+      '</div>';
+  }
+
+  function shopCard() {
+    Game.shopEnsure();
+    const st = Game.state();
+    const w = st.world;
+    const world = E.worldData(w);
+    const cost = E.skinCost(w);
+    const skins = st.skins[w] || {};
+    const used = st.skinUse[w] || 0;
+    let html = '<div class="section-title">' + T.shop + '</div><div class="card">' +
+      '<div class="card-line"><span>' + esc(world.name) + ' · skin</span><b>' + cost + ' ' + T.diamonds + '</b></div>';
+    for (let s = 0; s < world.skins.length; s++) {
+      const owned = !!skins[s];
+      html += '<div class="shop-row">' +
+        '<span class="shop-name">' + esc(world.skins[s]) + '</span>' +
+        (owned
+          ? '<button class="chip' + (used === s ? ' active' : '') + '" data-act="skin" data-i="' + s + '">' + (used === s ? T.shopActive : T.shopUse) + '</button>'
+          : '<button class="chip" data-act="skin" data-i="' + s + '">' + cost + ' ' + T.diamonds + '</button>') +
+        '</div>';
+    }
+    html += '</div><div class="card">' +
+      shopItemRow(T.sandItem, T.sandDesc, C.SHOP.sandCost, 'sand', st.sandStock) +
+      shopItemRow(T.fragItem, T.fragDesc, C.SHOP.fragmentCost, 'fragment') +
+      shopItemRow(T.dynItem, T.dynDesc, C.SHOP.dynamiteCost, 'dynamite') +
+      '</div>';
+    return html;
+  }
+
+  function collectionRows() {
+    const st = Game.state();
+    let total = 0;
+    for (let w = 1; w <= C.WORLD_COUNT; w++) total += E.collectionCount(st, w);
+    let html = '<div class="section-title">' + T.collection + '</div>' +
+      '<div class="card"><div class="card-line"><span>' + T.collectionHint + '</span><b>' + total + ' / ' + C.COMPLETION.collectionTotal + '</b></div></div>';
+    for (let w = 1; w <= C.WORLD_COUNT; w++) {
+      const world = E.worldData(w);
+      const unlocked = Game.canSwitch(w);
+      const items = E.collectionItems(st, w);
+      const got = E.collectionCount(st, w);
+      const pct = (got / items.length) * 100;
+      html += '<div class="book-world' + (unlocked ? '' : ' locked') + '">' +
+        '<div class="book-head"><b>' + w + '. ' + esc(world.name) + '</b><span>' + got + '/' + items.length + '</span></div>' +
+        '<div class="book-bar"><div class="book-fill" style="width:' + pct.toFixed(0) + '%"></div></div>' +
+        '<div class="book-items">' + items.map(function (it) {
+          return '<span class="book-item' + (it.got ? ' got' : '') + '">' + esc(it.name) + '</span>';
+        }).join('') + '</div>' +
+        (unlocked ? '<button class="wide-btn book-story" data-act="story" data-w="' + w + '">' + T.storyRead + '</button>' : '') +
+        '</div>';
+    }
+    return html;
+  }
+
   function achievementRows() {
     const st = Game.state();
     let html = '<div class="section-title">' + T.achievements + '</div><div class="card">' +
@@ -567,7 +749,10 @@ const UI = (function () {
   function menuRows() {
     const st = Game.state();
     const comp = E.completion(st);
-    let html = prestigeCard();
+    let html = dailyCard();
+    html += shopCard();
+    html += prestigeCard();
+    html += prestige2Card();
     html += '<div class="section-title">' + T.stats + '</div><div class="card">' +
       '<div class="card-line"><span>' + T.totalTime + '</span><b>' + fmtHours(st.playTime) + ' ' + T.hours + '</b></div>' +
       '<div class="card-line"><span>' + T.taps + '</span><b>' + st.stats.taps + '</b></div>' +
@@ -615,6 +800,7 @@ const UI = (function () {
     else if (U.tab === 'tools') html = toolRows();
     else if (U.tab === 'building') html = buildingRows();
     else if (U.tab === 'worlds') html = worldRows();
+    else if (U.tab === 'book') html = collectionRows();
     else html = menuRows();
     const scroll = U.els.panel.scrollTop;
     U.els.panel.innerHTML = html;
@@ -774,6 +960,55 @@ const UI = (function () {
         ]);
       return;
     }
+    if (act === 'prestige2') {
+      const info = Game.prestige2Info();
+      if (!info.unlocked) { toast(T.coreLocked); return; }
+      modal(T.prestige2,
+        '<p>' + esc(T.coreConfirm) + '</p><p>' + esc(T.coreGain) + ': <b>+' + info.gain + '</b></p>',
+        [
+          {
+            label: T.prestige2, primary: true, action: function () {
+              Game.doPrestige2();
+              toast(T.prestige2 + ' ✓');
+              saveAndRefresh();
+            }
+          },
+          { label: T.close }
+        ]);
+      return;
+    }
+    if (act === 'daily') {
+      const i = Number(el.getAttribute('data-i'));
+      if (Game.claimDaily(i)) {
+        toast('+' + C.DAILY.reward + ' ' + T.diamonds);
+        updateTop(true);
+      }
+      renderPanel();
+      return;
+    }
+    if (act === 'skin') {
+      const i = Number(el.getAttribute('data-i'));
+      if (!Game.buySkin(st.world, i)) toast(T.notEnoughDia);
+      updateTop(true);
+      renderPanel();
+      return;
+    }
+    if (act === 'shop') {
+      const kind = el.getAttribute('data-v');
+      if (!Game.buyShop(kind)) toast(T.notEnoughDia);
+      updateTop(true);
+      renderPanel();
+      return;
+    }
+    if (act === 'story') {
+      const w = Number(el.getAttribute('data-w'));
+      const world = E.worldData(w);
+      modal(world.name,
+        '<p>' + esc(C.HISTORY['world' + w]) + '</p>' +
+        '<p><b>' + esc(world.boss.name) + '</b>: ' + esc(world.boss.text) + '</p>',
+        [{ label: T.close, primary: true }]);
+      return;
+    }
     if (act === 'reset') {
       if (U.resetStage !== 1) {
         U.resetStage = 1;
@@ -858,6 +1093,16 @@ const UI = (function () {
       updateTop(true);
       renderPanel();
     });
+    Game.on('prestige2', function (data) {
+      toast(T.prestige2 + ' ✓ +' + data.gain + ' ' + T.core);
+      updateTop(true);
+      renderPanel();
+    });
+    Game.on('dailyClaim', function () { renderPanel(); });
+    Game.on('skin', function () { renderPanel(); });
+    Game.on('shop', function () { renderPanel(); });
+    Game.on('bossWave', function () { toast(T.waveWarn); });
+    Game.on('bossPartsDown', function () { toast(T.legsDown); });
 
     Game.on('bossStart', function () {
       updateTop(true);
@@ -910,12 +1155,12 @@ const UI = (function () {
     const info = Game.S.offlineInfo;
     if (!info) return;
     const st = Game.state();
-    const canDouble = st.diamonds.gte(C.DIAMONDS.timeSand);
+    const canDouble = st.timeSand > 0 || st.diamonds.gte(C.DIAMONDS.timeSand);
     modal(T.offlineTitle,
       '<p>' + info.hours.toFixed(1) + ' ' + T.hours + ' ' + esc(T.offlineBody) + ' <b>' + info.gain.format() + '</b> ' + esc(T.offlineGain) + '.</p>',
       [
         { label: T.close, action: function () { Game.claimOffline(false); updateTop(true); } },
-        { label: T.timeSand + ' (' + C.DIAMONDS.timeSand + ' ' + T.diamonds + ')', primary: canDouble, action: function () { if (!Game.claimOffline(true)) Game.claimOffline(false); updateTop(true); } }
+        { label: T.timeSand + ' (' + (st.timeSand > 0 ? st.timeSand + ' ' + T.stock : C.DIAMONDS.timeSand + ' ' + T.diamonds) + ')', primary: canDouble, action: function () { if (!Game.claimOffline(true)) Game.claimOffline(false); updateTop(true); } }
       ]);
   }
 
@@ -925,6 +1170,8 @@ const UI = (function () {
     const loaded = Save.load();
     Game.S.state = loaded || Game.newState();
     if (typeof Events !== 'undefined') Events.reset();
+    Game.dailyEnsure();
+    Game.shopEnsure();
     Game.computeOffline();
     Game.checkAchievements();
     resizeCanvas();
