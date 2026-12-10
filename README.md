@@ -49,12 +49,40 @@
 - Yaddaş versiyası 3: `prestige.core`, `daily`, `skins`/`skinUse`, mağaza ehtiyatı, boss hissələri (ayaq/qol HP) saxlanılır.
 - Yoxlama: `node --check` bütün fayllarda keçir; 45 Node yoxlaması (günlük, mağaza, skin, 6 yeni boss mexanikası, Prestij 2, yaddaş) keçir; brauzerde Kitab tabı 12 dünya / 216 element göstərir, hekayə modalı, skin alışı, günlük mükafat, qravitasiya düyməsi və ayaq qırılması işləyir.
 
-### Qalan (növbəti mərhələlər)
+## Mərhələ 4 — tamamlandı
 
-- Mərhələ 4: tam balans kalibrasiyası (360 saat), performans, README
+- Tam balans kalibrasiyası: 12 dünya birlikdə 358.6 saat aktiv oyun verir (hədəf 360 saat, tolerantlıq ±10%). Hər dünya hədəfdən ən çox 1.7% kənara çıxır.
+- Yeni balans modeli (`CONFIG.BALANCE`):
+  - `goldRate` — 1 zərər vahidinə düşən qızıl. Hər dünyanın tempi bu rəqəmlə təyin olunur. Əvvəl qızıl = zərər idi; qaya HP-sini dəyişmək tempi dəyişmirdi, çünki qızıl da eyni nisbətdə artırdı.
+  - `bossHpMult` — boss HP-si son qayanın HP-sinə nisbətdə. Boss hər dünyada ~40 saniyəlik döyüşdür və ilk cəhddə məğlub edilir. Əvvəl boss 60 saniyədə 100 dəfə çox HP tələb edirdi: oyunçu bir dünyada 300–3500 dəfə uğursuz cəhd edirdi.
+- Boss döyüşü artıq divar deyil. Oyunçu boss səviyyəsinə çatanda qızıl qazanmağa davam edir, çünki zərər bossa gedir.
+- Hadisənin ani qızılı da `goldRate` ilə hesablanır — mükafat digər gəlirlə eyni miqyasda qalır.
+- Yaddaş versiyası 4.
+- Performans: simulyator 360 saatı Node-da ~19 saniyədə hesablayır; oyun 60 FPS, hissəcik limiti 120, qrafika Aşağı/Orta/Yüksək.
+- Yoxlama: `node --check` bütün fayllarda keçir; `SIM.run({dt:2})` nəticəsi:
+
+```
+Dünya | Hədəf saat | Simulyator saatı | Sapma %
+1 | 10.0 | 9.83 | -1.7%
+2 | 15.0 | 15.09 | +0.6%
+3 | 20.0 | 19.88 | -0.6%
+4 | 25.0 | 24.80 | -0.8%
+5 | 30.0 | 29.65 | -1.2%
+6 | 30.0 | 29.89 | -0.4%
+7 | 30.0 | 29.79 | -0.7%
+8 | 35.0 | 34.74 | -0.7%
+9 | 35.0 | 35.29 | +0.8%
+10 | 40.0 | 40.16 | +0.4%
+11 | 45.0 | 44.78 | -0.5%
+12 | 45.0 | 44.73 | -0.6%
+CƏMİ | 360.0 | 358.63 | -0.4%
+```
+
+### Qalan (növbəti mərhələ)
+
 - Mərhələ 5: Android APK
 
-## Balans qeydi (Mərhələ 1)
+## Balans qeydi (Mərhələ 1 — tarix)
 
 Planın başlanğıc düsturu `HP = 300 * U(w) * 1.6^(l-1)` ilə simulyator Dünya 1-i 0.84 saatda, Dünya 2-ni 0.64 saatda bitirdi (hədəf 10 və 15 saat).
 
@@ -75,16 +103,18 @@ Dünya | Hədəf saat | Simulyator saatı | Sapma %
 CƏMİ | 25.0 | 23.87 | -4.5%
 ```
 
-Cəmi hədəfə yaxındır. Dünya 1 sürətli, Dünya 2 yavaşdır. Mərhələ 4 hər dünyanı ayrıca tənzimləyəcək. Offline qazanc simulyatorda yoxdur, ona görə real oyun bundan bir az sürətli olacaq.
+Cəmi hədəfə yaxındır. Dünya 1 sürətli, Dünya 2 yavaşdır.
 
-## Fayl quruluşu (Mərhələ 3)
+Mərhələ 4-də məlum oldu ki, bu rəqəmlər 360 saata çatmırdı. Səbəb: qızıl zərərə bərabər idi, ona görə qaya HP-sini böyütmək həm vaxtı, həm qazancı eyni nisbətdə artırırdı. Simulyator bunu boss təkrar cəhdləri ilə «gizlədirdi»: hər dünyada 300–3500 uğursuz boss cəhdi 355 saatın ~95%-ni tuturdu. Mərhələ 4 `BALANCE.goldRate` və `BALANCE.bossHpMult` ilə bunu düzəltdi. Offline qazanc simulyatorda yoxdur, ona görə real oyun bundan bir az sürətli olacaq.
+
+## Fayl quruluşu (Mərhələ 4)
 
 ```
 index.html
 style.css
 js/bignum.js    - BigNumber
 js/config.js    - bütün rəqəmlər, adlar, uğurlar, hadisələr
-js/economy.js   - düsturlar, prestij bonusu
+js/economy.js   - düsturlar, prestij bonusu, goldRate, boss HP payı
 js/events.js    - təsadüfi hadisələr
 js/game.js      - əsas dövr, boss mexanikaları, uğurlar, prestij
 js/save.js      - yaddaş
