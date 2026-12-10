@@ -278,8 +278,14 @@ const Economy = (function () {
     return unit(w).mul(C.ROCK.baseHP).mul(worldHpMult(w)).mul(Math.pow(C.ROCK.hpGrowth, level - 1));
   }
 
+  function goldRate(w) {
+    if (C.BALANCE && C.BALANCE.goldRate && C.BALANCE.goldRate[w - 1]) return C.BALANCE.goldRate[w - 1];
+    return 1;
+  }
+
   function bossHp(w) {
-    return rockHp(w, C.BOSS_LEVEL).mul(C.ROCK.bossHPMult);
+    const mult = (C.BALANCE && C.BALANCE.bossHpMult && C.BALANCE.bossHpMult[w - 1]) || C.ROCK.bossHPMult;
+    return rockHp(w, C.BOSS_LEVEL).mul(mult);
   }
 
   function rockResource(w, level, isBoss) {
@@ -388,6 +394,7 @@ const Economy = (function () {
     bossDamageMult: bossDamageMult,
     rockHp: rockHp,
     bossHp: bossHp,
+    goldRate: goldRate,
     rockResource: rockResource,
     worldGateCost: worldGateCost,
     bossDiamonds: bossDiamonds,
