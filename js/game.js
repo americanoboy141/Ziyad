@@ -317,7 +317,8 @@ const Game = (function () {
   function addGold(amount) {
     if (!amount || amount.isZero()) return;
     const em = evMods();
-    const amt = em.gold === 1 ? amount : amount.mul(em.gold);
+    let amt = amount.mul(E.goldRate(S.state.world));
+    if (em.gold !== 1) amt = amt.mul(em.gold);
     S.state.gold = S.state.gold.add(amt);
     S.state.stats.gold = S.state.stats.gold.add(amt);
   }
