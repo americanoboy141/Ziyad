@@ -15,7 +15,8 @@ const Game = (function () {
     running: false,
     speed: 1,
     offlineInfo: null,
-    listeners: {}
+    listeners: {},
+    achTimer: 0
   };
 
   function on(evt, cb) {
@@ -51,7 +52,12 @@ const Game = (function () {
       achievements: [],
       gatePaid: {},
       firstRock: {},
-      stats: { taps: 0, crits: 0, gold: new BigNumber(0, 0), bossKills: 0, bestDps: new BigNumber(0, 0) },
+      maxWorld: C.START_WORLD,
+      prestige: { count: 0, depth: 0 },
+      stats: {
+        taps: 0, crits: 0, gold: new BigNumber(0, 0), bossKills: 0, bestDps: new BigNumber(0, 0),
+        rocks: 0, ascensions: 0, eventsDone: 0, diamondsEarned: 0
+      },
       settings: { quality: 'high', vibration: true },
       boss: null
     };
@@ -85,6 +91,49 @@ const Game = (function () {
     return !!S.state.bosses[w];
   }
 
+  /* ---------- Random events ---------- */
+
+  function evMods() {
+    if (typeof Events === 'undefined') {
+      return { gold: 1, touch: 1, resource: 1, dps: 1, autoTap: 0, crit: 0 };
+    }
+    return Events.mods();
+  }
+
+  /* ---------- Boss mechanics ---------- */
+
+  function bossMechanic() {
+    if (!isBossFight()) return null;
+    return E.worldData(S.state.world).boss.mechanic;
+  }
+
+  function mechActive() {
+    return isBossFight() && S.state.boss.mechLeft > 0;
+  }
+
+  function bossFrozen() {
+    return mechActive() && bossMechanic() === 'freeze';
+  }
+
+  function mechMult() {
+    const m = C.BOSS.mechanics[bossMechanic()];
+    if (!m) return 1;
+    return m.damageMult;
+  }
+
+  function mechDef() {
+    return C.BOSS.mechanics[bossMechanic()] || null;
+  }
+
+  function clearBossMech() {
+    if (!mechActive()) return false;
+    const kind = bossMechanic();
+    if (kind !== 'gas' && kind !== 'freeze') return false;
+    S.state.boss.mechLeft = 0;
+    emit('bossMechClear', { mechanic: kind });
+    return true;
+  }
+
   /* ---------- Rock / boss ---------- */
 
   function startBoss() {
@@ -98,7 +147,9 @@ const Game = (function () {
       maxTime: E.bossTimeLimit(S.state),
       shieldUntil: 0,
       nextShield: C.BOSS.shield.interval,
-      nextDive: C.BOSS.dive.interval
+      nextDive: C.BOSS.dive.interval,
+      mechLeft: 0,
+      nextMech: (C.BOSS.mechanics[E.worldData(w).boss.mechanic] || {}).interval || 0
     };
     S.dynCd = 0;
     emit('bossStart');
@@ -124,6 +175,7 @@ const Game = (function () {
     let mult = 1;
     if (isBossFight()) {
       if (bossShielded()) mult *= C.BOSS.shield.damageMult;
+      if (mechActive()) mult *= mechMult();
       mult *= E.bossDamageMult(S.state);
     }
     return mult;
@@ -159,8 +211,17 @@ const Game = (function () {
 
   function addGold(amount) {
     if (!amount || amount.isZero()) return;
-    S.state.gold = S.state.gold.add(amount);
-    S.state.stats.gold = S.state.stats.gold.add(amount);
+    const em = evMods();
+    const amt = em.gold === 1 ? amount : amount.mul(em.gold);
+    S.state.gold = S.state.gold.add(amt);
+    S.state.stats.gold = S.state.stats.gold.add(amt);
+  }
+
+  function addDiamonds(amount) {
+    const n = BigNumber.from(amount);
+    if (n.isZero()) return;
+    S.state.diamonds = S.state.diamonds.add(n);
+    S.state.stats.diamondsEarned += n.toNumber();
   }
 
   function breakRock() {
@@ -174,7 +235,10 @@ const Game = (function () {
       res *= 2;
       st.firstRock[1] = true;
     }
+    const em = evMods();
+    res = Math.max(1, Math.floor(res * em.resource));
     st.resources[w] = (st.resources[w] || 0) + res;
+    st.stats.rocks += 1;
     if (lvl < C.BOSS_LEVEL) {
       p.level += 1;
       p.hp = E.rockHp(w, p.level);
@@ -193,7 +257,7 @@ const Game = (function () {
       bossRepeatReward();
       return;
     }
-    st.diamonds = st.diamonds.add(E.bossDiamonds(w, true));
+    addDiamonds(E.bossDiamonds(w, true));
     st.fragments[w] = (st.fragments[w] || 0) + C.BOSS.firstFragments;
     st.bosses[w] = true;
     st.stats.bossKills += 1;
@@ -218,6 +282,8 @@ const Game = (function () {
       shieldUntil: 0,
       nextShield: C.BOSS.shield.interval,
       nextDive: C.BOSS.dive.interval,
+      mechLeft: 0,
+      nextMech: (C.BOSS.mechanics[E.worldData(w).boss.mechanic] || {}).interval || 0,
       repeat: true
     };
     emit('bossStart');
@@ -240,7 +306,7 @@ const Game = (function () {
   function bossRepeatReward() {
     const st = S.state;
     const w = st.world;
-    st.diamonds = st.diamonds.add(E.bossDiamonds(w, false));
+    addDiamonds(E.bossDiamonds(w, false));
     st.fragments[w] = (st.fragments[w] || 0) + C.BOSS.repeatFragments;
     st.stats.bossKills += 1;
     st.boss = null;
@@ -257,14 +323,21 @@ const Game = (function () {
       startBoss();
     }
     if (bossDefeated(st.world) && !isBossFight()) return;
+    if (bossFrozen()) return;
 
     st.stats.taps += 1;
-    const base = E.touchPower(st);
-    const crit = Math.random() < E.critChance(st);
+    const em = evMods();
+    const base = E.touchPower(st).mul(em.touch);
+    const crit = Math.random() < E.critChance(st) + em.crit;
     let dmg = base;
     if (crit) {
       dmg = dmg.mul(E.critMult(st));
       st.stats.crits += 1;
+      /* armor mechanic: a crit breaks the armor */
+      if (isBossFight() && bossMechanic() === 'armor' && mechActive()) {
+        st.boss.mechLeft = 0;
+        emit('bossMechClear', { mechanic: 'armor' });
+      }
     }
     const applied = applyDamage(dmg);
     addGold(applied);
@@ -293,6 +366,13 @@ const Game = (function () {
     const st = S.state;
     if (bossDefeated(st.world) && !isBossFight()) return false;
     if (!isBossFight() && isBossLevel()) return false;
+    if (isBossFight() && mechActive()) {
+      const kind = bossMechanic();
+      if (kind === 'gas' || kind === 'freeze') {
+        st.boss.mechLeft = 0;
+        emit('bossMechClear', { mechanic: kind });
+      }
+    }
     const dmg = E.dynamiteDamage(st);
     const applied = applyDamage(dmg);
     addGold(applied);
@@ -375,6 +455,7 @@ const Game = (function () {
     if (req.diamonds) st.diamonds = st.diamonds.sub(req.diamonds);
     tool.t += 1;
     tool.l = 0;
+    st.stats.ascensions += 1;
     emit('ascend', { world: w, line: lineIdx, tier: tool.t });
     return true;
   }
@@ -402,6 +483,7 @@ const Game = (function () {
     st.gold = st.gold.sub(cost);
     st.gatePaid[w] = true;
     st.friends[w + 1] = true;
+    if (w + 1 > st.maxWorld) st.maxWorld = w + 1;
     emit('worldUnlocked', { world: w + 1 });
     switchWorld(w + 1);
     return true;
@@ -424,7 +506,138 @@ const Game = (function () {
       st.progress[w].hp = E.rockHp(w, st.progress[w].level);
     }
     if (!st.friends[w]) st.friends[w] = true;
+    if (w > st.maxWorld) st.maxWorld = w;
     emit('worldChange', { world: w });
+    return true;
+  }
+
+  /* ---------- Achievements ---------- */
+
+  function totalWorkers(st) {
+    let n = 0;
+    for (let w = 1; w <= C.WORLD_COUNT; w++) {
+      const arr = st.workers[w] || [];
+      for (let i = 0; i < arr.length; i++) n += arr[i] || 0;
+    }
+    return n;
+  }
+
+  function totalToolLevels(st) {
+    let n = 0;
+    for (let w = 1; w <= C.WORLD_COUNT; w++) {
+      const arr = st.tools[w] || [];
+      for (let i = 0; i < arr.length; i++) {
+        if (arr[i]) n += E.toolLevelTotal(arr[i]);
+      }
+    }
+    return n;
+  }
+
+  function maxTier(st) {
+    let t = 0;
+    for (let w = 1; w <= C.WORLD_COUNT; w++) {
+      const arr = st.tools[w] || [];
+      for (let i = 0; i < arr.length; i++) if (arr[i] && arr[i].t > t) t = arr[i].t;
+    }
+    return t;
+  }
+
+  function maxBuilding(st) {
+    let m = 0;
+    for (let w = 1; w <= C.WORLD_COUNT; w++) {
+      if ((st.buildings[w] || 0) > m) m = st.buildings[w];
+    }
+    return m;
+  }
+
+  function relicCount(st) {
+    let n = 0;
+    for (let w = 1; w <= C.WORLD_COUNT; w++) if (st.relics[w]) n += 1;
+    return n;
+  }
+
+  function achValue(a) {
+    const st = S.state;
+    const s = st.stats;
+    switch (a.kind) {
+      case 'taps': return s.taps;
+      case 'crits': return s.crits;
+      case 'bossKills': return s.bossKills;
+      case 'playHours': return st.playTime / 3600;
+      case 'goldU': return st.stats.gold.log10();
+      case 'workers': return totalWorkers(st);
+      case 'tools': return totalToolLevels(st);
+      case 'tier': return maxTier(st);
+      case 'building': return maxBuilding(st);
+      case 'world': return st.maxWorld || 1;
+      case 'relics': return relicCount(st);
+      case 'diamonds': return s.diamondsEarned;
+      case 'events': return s.eventsDone;
+      case 'rocks': return s.rocks;
+      case 'ascensions': return s.ascensions;
+      case 'prestige': return st.prestige.count;
+      case 'depth': return st.prestige.depth;
+      default: return 0;
+    }
+  }
+
+  function checkAchievements() {
+    const st = S.state;
+    if (!st) return 0;
+    let got = 0;
+    for (let i = 0; i < C.ACHIEVEMENTS.length; i++) {
+      const a = C.ACHIEVEMENTS[i];
+      if (st.achievements.indexOf(a.id) >= 0) continue;
+      if (achValue(a) >= a.target) {
+        st.achievements.push(a.id);
+        addDiamonds(a.reward);
+        got += 1;
+        emit('achievement', { ach: a });
+      }
+    }
+    return got;
+  }
+
+  /* ---------- Prestige 1 ---------- */
+
+  function prestigeInfo() {
+    const st = S.state;
+    const worlds = st.maxWorld || C.START_WORLD;
+    const gain = Math.max(C.PRESTIGE.minGain,
+      Math.floor(Math.sqrt(st.stats.bossKills * C.PRESTIGE.bossWeight + worlds * C.PRESTIGE.worldWeight)));
+    return {
+      unlocked: !!st.bosses[C.PRESTIGE.unlockWorld],
+      gain: gain,
+      depth: st.prestige.depth,
+      count: st.prestige.count,
+      mult: st.prestige.depth * C.PRESTIGE.bonusPerDepth
+    };
+  }
+
+  function doPrestige() {
+    const st = S.state;
+    const info = prestigeInfo();
+    if (!info.unlocked) return false;
+    st.prestige.depth += info.gain;
+    st.prestige.count += 1;
+    st.gold = new BigNumber(0, 0);
+    st.world = C.START_WORLD;
+    st.maxWorld = C.START_WORLD;
+    st.boss = null;
+    st.firstRock = {};
+    for (let w = 1; w <= C.WORLD_COUNT; w++) {
+      st.workers[w] = [0, 0, 0, 0, 0, 0];
+      st.tools[w] = [];
+      for (let i = 0; i < C.TOOL_LINES.length; i++) st.tools[w].push(blankTool());
+      st.buildings[w] = 0;
+      st.resources[w] = 0;
+      st.fragments[w] = 0;
+      st.bosses[w] = false;
+      st.progress[w] = { level: 1, hp: E.rockHp(w, 1) };
+    }
+    S.dynCd = 0;
+    if (typeof Events !== 'undefined') Events.reset();
+    emit('prestige', { depth: st.prestige.depth, gain: info.gain });
     return true;
   }
 
@@ -443,12 +656,19 @@ const Game = (function () {
 
     st.playTime += dt;
 
-    const dps = E.totalDps(st);
+    if (typeof Events !== 'undefined') Events.update(dt, st);
+    const em = evMods();
+
+    let dps = E.totalDps(st);
+    if (em.dps !== 1) dps = dps.mul(em.dps);
     if (!dps.isZero()) {
       const dmg = dps.mul(dt);
       const applied = applyDamage(dmg);
       addGold(applied);
       if (dps.gt(st.stats.bestDps)) st.stats.bestDps = dps;
+    }
+    if (em.autoTap > 0) {
+      addGold(applyDamage(E.touchPower(st).mul(em.autoTap * dt)));
     }
 
     if (isBossFight()) {
@@ -468,6 +688,16 @@ const Game = (function () {
             emit('bossShield');
           }
         }
+        const mdef = C.BOSS.mechanics[world.boss.mechanic];
+        if (mdef) {
+          if (b.mechLeft > 0) b.mechLeft = Math.max(0, b.mechLeft - dt);
+          b.nextMech -= dt;
+          if (b.nextMech <= 0) {
+            b.nextMech = mdef.interval;
+            b.mechLeft = mdef.duration;
+            emit('bossMech', { mechanic: world.boss.mechanic });
+          }
+        }
         if (world.boss.mechanic === 'dive') {
           b.nextDive -= dt;
           if (b.nextDive <= 0) {
@@ -484,6 +714,12 @@ const Game = (function () {
 
     if (S.dynCd > 0) S.dynCd = Math.max(0, S.dynCd - dt);
     if (S.shake > 0) S.shake = Math.max(0, S.shake - dt * 30);
+
+    S.achTimer += dt;
+    if (S.achTimer >= 1) {
+      S.achTimer = 0;
+      checkAchievements();
+    }
 
     updateParticles(dt);
     emit('tickUpdate', dt);
@@ -616,6 +852,14 @@ const Game = (function () {
     bossRepeatReward: bossRepeatReward,
     startBoss: startBoss,
     bossShielded: bossShielded,
+    bossMechanic: bossMechanic,
+    mechActive: mechActive,
+    bossFrozen: bossFrozen,
+    clearBossMech: clearBossMech,
+    checkAchievements: checkAchievements,
+    achValue: achValue,
+    prestigeInfo: prestigeInfo,
+    doPrestige: doPrestige,
     currentHp: currentHp,
     currentMaxHp: currentMaxHp,
     isBossFight: isBossFight,
@@ -630,3 +874,5 @@ const Game = (function () {
     progress: progress
   };
 })();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = Game;
