@@ -48,7 +48,12 @@ const UI = (function () {
       toast: document.getElementById('toast'),
       modal: document.getElementById('modal'),
       modalBox: document.getElementById('modalBox'),
-      dynamite: document.getElementById('dynamiteBtn')
+      dynamite: document.getElementById('dynamiteBtn'),
+      eventBanner: document.getElementById('eventBanner'),
+      eventName: document.getElementById('eventName'),
+      eventText: document.getElementById('eventText'),
+      eventTime: document.getElementById('eventTime'),
+      bossAction: document.getElementById('bossActionBtn')
     };
     U.canvas = document.getElementById('rockCanvas');
     U.ctx = U.canvas.getContext('2d');
@@ -291,6 +296,27 @@ const UI = (function () {
     const dynReady = Game.S.dynCd <= 0;
     U.els.dynamite.textContent = T.dynamite + (dynReady ? ' · ' + T.ready : ' · ' + Math.ceil(Game.S.dynCd) + 's');
     U.els.dynamite.classList.toggle('disabled', !dynReady);
+
+    updateEventBanner();
+
+    /* boss mechanic action button (gas / freeze) */
+    const mech = boss ? Game.bossMechanic() : null;
+    const showAction = !!boss && Game.mechActive() && (mech === 'gas' || mech === 'freeze');
+    U.els.bossAction.classList.toggle('hidden', !showAction);
+    if (showAction) U.els.bossAction.textContent = mech === 'gas' ? T.gasClear : T.freezeBreak;
+  }
+
+  function updateEventBanner() {
+    if (!U.els.eventBanner) return;
+    if (typeof Events === 'undefined' || !Events.active()) {
+      U.els.eventBanner.classList.add('hidden');
+      return;
+    }
+    const ev = Events.active();
+    U.els.eventName.textContent = ev.name;
+    U.els.eventText.textContent = ev.text;
+    U.els.eventTime.textContent = Math.ceil(Events.remaining()) + 's';
+    U.els.eventBanner.classList.remove('hidden');
   }
 
   /* ---------------- Toast + modal ---------------- */
@@ -499,10 +525,50 @@ const UI = (function () {
     return html;
   }
 
+  function prestigeCard() {
+    const info = Game.prestigeInfo();
+    let html = '<div class="section-title">' + T.prestige + '</div><div class="card">' +
+      '<div class="card-line"><span>' + T.prestigeDepth + '</span><b>' + info.depth + '</b></div>' +
+      '<div class="card-line"><span>' + T.prestigeBonus + '</span><b>+' + Math.round(info.mult * 100) + '%</b></div>';
+    if (info.unlocked) {
+      html += '<div class="card-line"><span>' + T.prestigeGain + '</span><b>+' + info.gain + '</b></div>' +
+        '<button class="wide-btn prestige" data-act="prestige">' + T.prestige + '</button>' +
+        '<div class="note">' + esc(T.prestigeConfirm) + '</div>';
+    } else {
+      html += '<div class="note">' + esc(T.prestigeLocked) + '</div>';
+    }
+    return html + '</div>';
+  }
+
+  function achievementRows() {
+    const st = Game.state();
+    let html = '<div class="section-title">' + T.achievements + '</div><div class="card">' +
+      '<div class="card-line"><span>' + T.achProgress + '</span><b>' + st.achievements.length + ' / ' + C.ACHIEVEMENTS.length + '</b></div>' +
+      '<div class="card-line"><span>' + T.achReward + '</span><b>' + T.diamonds + '</b></div>' +
+      '</div>';
+    for (let i = 0; i < C.ACHIEVEMENTS.length; i++) {
+      const a = C.ACHIEVEMENTS[i];
+      const got = st.achievements.indexOf(a.id) >= 0;
+      let pct = 0;
+      if (!got) pct = Math.max(0, Math.min(100, (Game.achValue(a) / a.target) * 100));
+      html += '<div class="ach-row' + (got ? ' done' : '') + '">' +
+        '<div class="ach-main">' +
+        '<div class="ach-name">' + esc(a.name) + '</div>' +
+        '<div class="ach-desc">' + esc(a.desc) + '</div>' +
+        (got ? '<div class="ach-desc ach-ok">' + T.achDone + '</div>'
+          : '<div class="ach-bar"><div class="ach-fill" style="width:' + pct.toFixed(0) + '%"></div></div>') +
+        '</div>' +
+        '<div class="ach-reward">' + (got ? '✓' : '+' + a.reward) + '</div>' +
+        '</div>';
+    }
+    return html;
+  }
+
   function menuRows() {
     const st = Game.state();
     const comp = E.completion(st);
-    let html = '<div class="section-title">' + T.stats + '</div><div class="card">' +
+    let html = prestigeCard();
+    html += '<div class="section-title">' + T.stats + '</div><div class="card">' +
       '<div class="card-line"><span>' + T.totalTime + '</span><b>' + fmtHours(st.playTime) + ' ' + T.hours + '</b></div>' +
       '<div class="card-line"><span>' + T.taps + '</span><b>' + st.stats.taps + '</b></div>' +
       '<div class="card-line"><span>' + T.crits + '</span><b>' + st.stats.crits + '</b></div>' +
@@ -536,9 +602,8 @@ const UI = (function () {
       '<button class="wide-btn danger" data-act="reset">' + T.reset + '</button>' +
       '</div>';
 
-    html += '<div class="section-title">' + T.achievements + ' / ' + T.collection + '</div>' +
-      '<div class="note">' + T.coming + '</div>' +
-      '<div class="version">' + T.version + ' ' + C.VERSION + '</div>';
+    html += achievementRows();
+    html += '<div class="version">' + T.version + ' ' + C.VERSION + '</div>';
     return html;
   }
 
@@ -692,6 +757,23 @@ const UI = (function () {
       }
       return;
     }
+    if (act === 'prestige') {
+      const info = Game.prestigeInfo();
+      if (!info.unlocked) { toast(T.prestigeLocked); return; }
+      modal(T.prestige,
+        '<p>' + esc(T.prestigeConfirm) + '</p><p>' + esc(T.prestigeGain) + ': <b>+' + info.gain + '</b></p>',
+        [
+          {
+            label: T.prestige, primary: true, action: function () {
+              Game.doPrestige();
+              toast(T.prestige + ' ✓');
+              saveAndRefresh();
+            }
+          },
+          { label: T.close }
+        ]);
+      return;
+    }
     if (act === 'reset') {
       if (U.resetStage !== 1) {
         U.resetStage = 1;
@@ -751,6 +833,30 @@ const UI = (function () {
     U.els.dynamite.addEventListener('click', function () {
       if (!Game.useDynamite()) toast(T.cooldown);
       updateTop(true);
+    });
+
+    U.els.bossAction.addEventListener('click', function () {
+      Game.clearBossMech();
+      updateTop(true);
+    });
+
+    Game.on('eventStart', function (data) {
+      const ev = data.event;
+      toast(ev.name + ': ' + ev.text + (data.instant ? ' ✓' : ''));
+      updateTop(true);
+    });
+    Game.on('eventEnd', function () { updateTop(true); });
+    Game.on('achievement', function (data) {
+      toast(data.ach.name + ' ✓ +' + data.ach.reward + ' ' + T.diamonds);
+      updateTop(true);
+    });
+    Game.on('bossMech', function (data) {
+      if (data.mechanic === 'freeze') toast(T.bossFrozen);
+    });
+    Game.on('prestige', function (data) {
+      toast(T.prestige + ' ✓ +' + data.gain + ' ' + T.prestigeDepth);
+      updateTop(true);
+      renderPanel();
     });
 
     Game.on('bossStart', function () {
@@ -818,7 +924,9 @@ const UI = (function () {
     bind();
     const loaded = Save.load();
     Game.S.state = loaded || Game.newState();
+    if (typeof Events !== 'undefined') Events.reset();
     Game.computeOffline();
+    Game.checkAchievements();
     resizeCanvas();
     updateTop(true);
     renderPanel();
