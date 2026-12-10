@@ -1,6 +1,6 @@
 /* Gold Miner Idle - SIM
    Automatic player. Runs in the browser console or in Node.
-   Stage 1: measures worlds 1-2. Stage 4: full calibration. */
+   Stage 4: calibrated to 360 h for all 12 worlds. */
 (function (global) {
   'use strict';
 
@@ -102,7 +102,7 @@
       const critAvg = 1 + E.critChance(state) * (E.critMult(state) - 1);
       const tapDamage = tapPow.mul(C.PLAYER.tapsPerSecond).mul(critAvg);
       const totalDamage = dps.add(tapDamage).mul(dt);
-      state.gold = state.gold.add(totalDamage);
+      state.gold = state.gold.add(totalDamage.mul(E.goldRate(w)));
 
       if (!boss && state.progress[w].level >= C.BOSS_LEVEL) {
         boss = { hp: E.bossHp(w), time: E.bossTimeLimit(state) };
@@ -128,7 +128,7 @@
             t += dt;
             const d = E.totalDps(state);
             const tp = E.touchPower(state).mul(C.PLAYER.tapsPerSecond).mul(1 + E.critChance(state) * (E.critMult(state) - 1));
-            state.gold = state.gold.add(d.add(tp).mul(dt));
+            state.gold = state.gold.add(d.add(tp).mul(dt).mul(E.goldRate(state.world)));
           }
           state.gold = state.gold.sub(gate);
           state.world = w + 1;
