@@ -17,9 +17,22 @@
 - Ayarlar: qrafika Aşağı/Orta/Yüksək, titrəyiş, yaddaşı sıfırlama (iki təsdiq)
 - Simulyator: `js/sim.js` (brauzer konsolunda `SIM.run({startWorld:1, endWorld:2})`)
 
+## Mərhələ 2 — tamamlandı
+
+- Dünya 3–6 tam oynanılır: Dəmir Dağı, Kömür Mağaraları, Qızıl Vadisi, Gümüş Göllər
+- Boss mexanikaları (`js/game.js`, rəqəmlər `CONFIG.BOSS.mechanics`-də):
+  - Dəmir Cəngavər — zireh: zərər 70% düşür, kritik vuruş zirehi deşir
+  - Kömür Ruhu — qaz: zərər 40% düşür, dinami və ya «Qazı təmizlə» düyməsi qazı silir
+  - Qızıl Kral — qızıla çevrilmə: 4 saniyə zərər 90% düşür
+  - Buz Cadugəri — donma: toxunuş və DPS dayanır, «Atəş Daşı» düyməsi buzu əridir
+- Prestij 1 «Dərinliyə Eniş» (`CONFIG.PRESTIGE`): Dünya 5 bossundan sonra açılır. Qızıl, işçi, alət, bina və dünya irəliləyişi sıfırlanır; almaz, relik, dost, skin və uğurlar qalır. Hər dərinlik xalı bütün gəlirə +10% verir.
+- İlk 60 uğur (`CONFIG.ACHIEVEMENTS`): hər uğur almaz verir (1–10), Menyu tabında irəliləyiş zolağı ilə görünür.
+- Təsadüfi hadisələr (`js/events.js`, `CONFIG.EVENTS`): 8 hadisə — Qızıl Yağışı, Zəngin Damar, Zəlzələ, Bəxt Günü, Qazma Həyəcanı, Xəzinə Sandığı, Kristal Geod, Qaranlıq. Hadisə lövhəsi qaya ekranının üstündə göstərilir.
+- Yaddaş versiyası 2: `prestige`, `maxWorld`, yeni statistika sahələri (qırılan qaya, yüksəltmə, hadisə, qazanılan almaz) və boss mexanika vaxtı saxlanılır.
+- Brauzer yoxlaması: 60 uğur siyahısı çəkilir, hadisə lövhəsi və «Qazı təmizlə» / «Atəş Daşı» düymələri işləyir, prestij modalı irəliləyişi sıfırlayır. `node --check` bütün fayllarda keçir.
+
 ### Qalan (növbəti mərhələlər)
 
-- Mərhələ 2: Dünya 3–6, Prestij 1, ilk 60 uğur, təsadüfi hadisələr
 - Mərhələ 3: Dünya 7–12, Prestij 2, bütün boss mexanikaları, kolleksiya kitabı, günlük tapşırıqlar, Almaz mağazası, hekayə pəncərələri (12 dünyanın tam mətni artıq `config.js`-dədir)
 - Mərhələ 4: tam balans kalibrasiyası (360 saat), performans, README
 - Mərhələ 5: Android APK
@@ -46,6 +59,21 @@ CƏMİ | 25.0 | 23.87 | -4.5%
 ```
 
 Cəmi hədəfə yaxındır. Dünya 1 sürətli, Dünya 2 yavaşdır. Mərhələ 4 hər dünyanı ayrıca tənzimləyəcək. Offline qazanc simulyatorda yoxdur, ona görə real oyun bundan bir az sürətli olacaq.
+
+## Fayl quruluşu (Mərhələ 2)
+
+```
+index.html
+style.css
+js/bignum.js    - BigNumber
+js/config.js    - bütün rəqəmlər, adlar, uğurlar, hadisələr
+js/economy.js   - düsturlar, prestij bonusu
+js/events.js    - təsadüfi hadisələr
+js/game.js      - əsas dövr, boss mexanikaları, uğurlar, prestij
+js/save.js      - yaddaş
+js/ui.js        - ekranlar, canvas, modallar
+js/sim.js       - simulyator
+```
 
 ## İşə salma
 
