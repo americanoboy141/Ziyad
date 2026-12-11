@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Gold Miner Idle">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#241c16"/>
+      <stop offset="0.62" stop-color="#1b1512"/>
+      <stop offset="1" stop-color="#100c0a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.95" r="0.62">
+      <stop offset="0" stop-color="#ecb34a" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#ecb34a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rock" x1="0.18" y1="0.1" x2="0.82" y2="0.95">
+      <stop offset="0" stop-color="#a7adb5"/>
+      <stop offset="0.45" stop-color="#767b83"/>
+      <stop offset="1" stop-color="#41454b"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#ffe08a"/>
+      <stop offset="0.55" stop-color="#f4c04a"/>
+      <stop offset="1" stop-color="#d99b2b"/>
+    </linearGradient>
+    <radialGradient id="nugget" cx="0.35" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#fff2bd"/>
+      <stop offset="0.6" stop-color="#f6cb5c"/>
+      <stop offset="1" stop-color="#d99b2b"/>
+    </radialGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#000000" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect x="0" y="0" width="512" height="512" rx="112" ry="112" fill="url(#bg)"/>
+  <rect x="0" y="0" width="512" height="512" rx="112" ry="112" fill="url(#glow)"/>
+
+  <!-- ground line -->
+  <path d="M0 440 L512 430 L512 512 L0 512 Z" fill="#0b0807" opacity="0.55"/>
+
+  <!-- rock -->
+  <ellipse cx="256" cy="446" rx="196" ry="34" fill="url(#shadow)"/>
+  <polygon points="256,112.2 351.5,166.2 389.1,249.4 405.6,350.4 306.7,399.2 209.7,388 106.3,350.5 110.3,247.4 168.8,175.4"
+           fill="url(#rock)" stroke="#4c5056" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- cracks -->
+  <g stroke="#3a3f45" stroke-linecap="round" fill="none">
+    <path d="M124.2 200 L235.7 267.6" stroke-width="4.6" opacity="0.9"/>
+    <path d="M235.7 267.6 L348.9 213.5" stroke-width="4.1" opacity="0.8"/>
+    <path d="M235.7 267.6 L252.6 347" stroke-width="3.6" opacity="0.65"/>
+  </g>
+
+  <!-- gold seams -->
+  <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M151.2 358.9 L245.9 274.4 L340.5 314.9" stroke="url(#gold)" stroke-width="11"/>
+    <path d="M168.1 342 L235.7 284.5" stroke="#ffe08a" stroke-width="4.2" opacity="0.9"/>
+    <path d="M252.6 279.5 L303.3 299.7" stroke="#ffe08a" stroke-width="3.2" opacity="0.75"/>
+  </g>
+
+  <!-- nugget -->
+  <ellipse cx="330.4" cy="186.5" rx="28.7" ry="25.4" fill="url(#nugget)"/>
+  <ellipse cx="322" cy="178" rx="9" ry="6" fill="#fffbe6" opacity="0.75"/>
+
+  <!-- sparkles -->
+  <g fill="#fff3c4">
+    <path d="M134.3 138 L141.5 165 L168.5 172 L141.5 179 L134.3 206 L127.1 179 L100.1 172 L127.1 165 Z" opacity="0.95"/>
+    <path d="M391.2 280 L395.5 297 L412.5 301.4 L395.5 305.8 L391.2 322.8 L386.9 305.8 L369.9 301.4 L386.9 297 Z" opacity="0.7"/>
+  </g>
+</svg>

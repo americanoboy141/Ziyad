@@ -1,0 +1,5 @@
+# build output: icons and the APK are made by tools/make-icons.js and tools/build-apk.sh
+build/
+*.apk
+*.jks
+*.keystore
