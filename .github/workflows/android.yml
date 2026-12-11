@@ -41,7 +41,6 @@ jobs:
           curl -sSLo pf.zip https://dl.google.com/android/repository/platform-34-ext7_r03.zip
           unzip -q bt.zip
           unzip -q pf.zip
-          ls -d "$HOME"/android/*/
 
       - name: APK qur
         run: |
@@ -100,35 +99,37 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
-          target: google_apis
+          target: aosp_atd
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader -no-metrics
           script: |
-            set -e
-            adb install -r apk/GoldMinerIdle-1.0.apk
-            adb shell am start -W -n az.goldminer.idle/.MainActivity
-            sleep 15
+            set -x
+            adb wait-for-device || { echo "::error title=adb::cihaz gözləmədi"; exit 1; }
+            boot=""
+            for i in $(seq 1 120); do
+              boot=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+              [ "$boot" = "1" ] && break
+              sleep 2
+            done
+            [ "$boot" = "1" ] || { echo "::error title=ötürmə::boot_completed=$boot"; exit 1; }
+            adb install -r apk/GoldMinerIdle-1.0.apk || { echo "::error title=qurail::adb install uğursuz"; exit 1; }
+            adb shell am start -W -n az.goldminer.idle/.MainActivity || { echo "::error title=auc::am start uğursuz"; exit 1; }
+            sleep 20
             adb shell screencap -p /sdcard/shot.png
             adb pull /sdcard/shot.png shot.png
-            echo "--- ekranda olan fəaliyyət:"
-            adb shell dumpsys activity activities | grep -m1 mResumedActivity || true
-            echo "--- logcat:"
-            adb logcat -d -v brief | grep -E "AndroidRuntime|chromium|Console" | tail -30 || true
+            echo "::notice title=failliet::$(adb shell dumpsys activity activities | grep -m1 mResumedActivity)"
             if adb logcat -d | grep -q "FATAL EXCEPTION"; then
-              echo "APLİKASİYA ÇÖKDÜ"
+              echo "::error title=cokme::$(adb logcat -d | grep -A6 'FATAL EXCEPTION' | tail -12 | tr '\n' ' ')"
               exit 1
             fi
-            echo "APLİKASİYA AÇILDI"
+            echo "APLIKASIYA ACILDI"
 
       - name: Diaqnostika
         if: always()
         run: |
-          echo "::notice title=Emulyator nəticəsi::${{ steps.emu.outcome }}"
-          echo "::error title=KVM::$(ls -l /dev/kvm 2>&1)"
-          echo "::error title=CPU::vmx-svm sətri: $(grep -cE 'vmx|svm' /proc/cpuinfo)"
-          echo "::error title=adb::$(timeout 10 adb devices 2>&1 | tr '\n' ' ')"
-          echo "::error title=emulator qovluğu::$(ls \"$ANDROID_SDK_ROOT/emulator\" 2>&1 | head -4 | tr '\n' ' ')"
+          echo "::notice title=Emulyator neticesi::${{ steps.emu.outcome }}"
+          echo "::warning title=adb::$(timeout 10 adb devices 2>&1 | tr '\n' ' ')"
 
       - name: Ekran şəklini saxla
         if: always()
