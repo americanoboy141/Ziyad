@@ -1,0 +1,108 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'js/**'
+      - 'icons/**'
+      - 'index.html'
+      - 'style.css'
+      - 'manifest.json'
+      - 'sw.js'
+      - 'tools/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: APK qur
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reponu al
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android alətləri
+        uses: android-actions/setup-android@v3
+
+      - name: Build-tools və platform
+        run: sdkmanager "build-tools;34.0.0" "platforms;android-34"
+
+      - name: APK qur
+        run: |
+          export BUILD_TOOLS="$ANDROID_SDK_ROOT/build-tools/34.0.0"
+          export ANDROID_JAR="$ANDROID_SDK_ROOT/platforms/android-34/android.jar"
+          bash tools/build-apk.sh
+
+      - name: APK-nı saxla
+        uses: actions/upload-artifact@v4
+        with:
+          name: GoldMinerIdle-APK
+          path: build/GoldMinerIdle-*.apk
+          if-no-files-found: error
+
+  run:
+    name: Emulyatorda işə sal
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reponu al
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: APK-nı götür
+        uses: actions/download-artifact@v4
+        with:
+          name: GoldMinerIdle-APK
+          path: apk
+
+      - name: KVM icazəsi
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Emulyator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            set -e
+            adb install -r apk/GoldMinerIdle-1.0.apk
+            adb shell am start -W -n az.goldminer.idle/.MainActivity
+            sleep 15
+            adb shell screencap -p /sdcard/shot.png
+            adb pull /sdcard/shot.png shot.png
+            echo "--- ekranda olan fəaliyyət:"
+            adb shell dumpsys activity activities | grep -m1 mResumedActivity || true
+            echo "--- logcat (xətalar):"
+            adb logcat -d -v brief | grep -E "AndroidRuntime|chromium|Console" | tail -30 || true
+            if adb logcat -d | grep -q "FATAL EXCEPTION"; then
+              echo "APLİKASİYA ÇÖKDÜ"
+              exit 1
+            fi
+            echo "APLİKASİYA AÇILDI"
+
+      - name: Ekran şəklini saxla
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-screenshot
+          path: shot.png
+          if-no-files-found: warn
