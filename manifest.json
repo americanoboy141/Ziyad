@@ -1,0 +1,24 @@
+{
+  "name": "Gold Miner Idle: Dərinliyə Yolculuq",
+  "short_name": "Gold Miner Idle",
+  "description": "Qızıl mədənçi idle oyunu. Qayanı qır, dərinliyə en, 12 dünya və 12 boss.",
+  "lang": "az",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "fullscreen", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#1b1512",
+  "theme_color": "#1b1512",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
