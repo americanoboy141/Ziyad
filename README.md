@@ -54,7 +54,7 @@
 - Tam balans kalibrasiyası: 12 dünya birlikdə 358.6 saat aktiv oyun verir (hədəf 360 saat, tolerantlıq ±10%). Hər dünya hədəfdən ən çox 1.7% kənara çıxır.
 - Yeni balans modeli (`CONFIG.BALANCE`):
   - `goldRate` — 1 zərər vahidinə düşən qızıl. Hər dünyanın tempi bu rəqəmlə təyin olunur. Əvvəl qızıl = zərər idi; qaya HP-sini dəyişmək tempi dəyişmirdi, çünki qızıl da eyni nisbətdə artırdı.
-  - `bossHpMult` — boss HP-si son qayanın HP-sinə nisbətdə. Boss hər dünyada ~40 saniyəlik döyüşdür və ilk cəhddə məğlub edilir. Əvvəl boss 60 saniyədə 100 dəfə çox HP tələb edirdi: oyunçu bir dünyada 300–3500 dəfə uğursuz cəhd edirdi.
+  - `bossHpMult` — boss HP-si son qayanın HP-sinə nisbətdə. Boss hər dünyada ~40 saniyəlik döyüşdür və ilk cəhiddə məğlub edilir. Əvvəl boss 60 saniyədə 100 dəfə çox HP tələb edirdi: oyunçu bir dünyada 300–3500 dəfə uğursuz cəhd edirdi.
 - Boss döyüşü artıq divar deyil. Oyunçu boss səviyyəsinə çatanda qızıl qazanmağa davam edir, çünki zərər bossa gedir.
 - Hadisənin ani qızılı da `goldRate` ilə hesablanır — mükafat digər gəlirlə eyni miqyasda qalır.
 - Yaddaş versiyası 4.
@@ -78,9 +78,40 @@ Dünya | Hədəf saat | Simulyator saatı | Sapma %
 CƏMİ | 360.0 | 358.63 | -0.4%
 ```
 
-### Qalan (növbəti mərhələ)
+## Mərhələ 5 — tamamlandı
 
-- Mərhələ 5: Android APK
+- İkon: `icons/icon.svg` — kodla yazılmış SVG (qaya, qızıl damarlar, parıltı). Xarici şəkil yoxdur. `tools/make-icons.js` bu ikonu Node-da piksellə çəlib PNG edir; PNG faylları `build/icons/`-a yazılır və repoya salınmır.
+- `manifest.json`: ad, qısa ad, tema rəngi `#1b1512`, portret oriyentasiya, `standalone` rejim, SVG ikon (any maskable).
+- `sw.js`: bütün oyun fayllarını keşləyir. Səhifə açılışı əvvəl şəbəkədən, sonra keşdən gəlir; qalan fayllar keşdən gəlir. Yeni buraxılışda `CACHE_VERSION` dəyişir.
+- `js/pwa.js`: service worker-i qeydiyyatdan keçirir. Android tətbiqində (`window.AndroidApp` varsa) işləmir, çünki fayllar artıq paketin içindədir.
+- Android tətbiqi (`android/`): bir `WebView` ekranı. Fayllar `assets/www`-dən `https://app.local/...` ünvanı ilə verilir — `localStorage` və canvas adi brauzerdəki kimi işləyir.
+  - Paket: `az.goldminer.idle`, versiya 1.0 (versionCode 1), minSdk 21, targetSdk 34, yalnız portret.
+  - Ekran sönmür, tam ekran, geri düyməsi səhifə tarixçəsi ilə işləyir.
+- APK qurulması: `tools/build-apk.sh` (Gradle lazım deyil).
+  - Lazımdır: JDK 17, Android build-tools 34, platform android-34. Yol `ANDROID_SDK` və `JAVA_HOME` dəyişənləri ilə verilir.
+  - Addımlar: ikonlar → resurslar (`aapt2`) → java (`javac`) → `d8` → `zipalign` → `apksigner`.
+  - Nəticə: `build/GoldMinerIdle-1.0.apk`.
+  - İmza açarı `build/keys/release.jks` faylında yaranır (repoya düşmür, `.gitignore`-dadır). Açarı itirmə: yeni versiyanı köhnənin üstünə quraşdırmaq üçün eyni açar lazımdır.
+  - Parol `KEYSTORE_PASS`, ləqəb `KEYSTORE_ALIAS` dəyişənləri ilə verilir.
+- Yoxlama: `aapt2 dump badging` paketi, işə salınan fəaliyyəti və 5 sıxlıqda ikonu göstərir; `apksigner verify` imzanı təsdiqləyir; APK-nın içində `classes.dex` və `assets/www` altındakı bütün oyun faylları var. APK 78 KB-dır.
+
+### APK necə qurulur
+
+```
+# bir dəfə: JDK və Android alətləri
+# https://api.adoptium.net (JDK 17) və https://dl.google.com/android/repository (build-tools 34, platform 34)
+export ANDROID_SDK=/tmp/android
+bash tools/build-apk.sh
+```
+
+Telefona quraşdırmaq üçün `build/GoldMinerIdle-1.0.apk` faylını telefona köçür və aç. «Naməlum mənbələr» icazəsi lazımdır. USB ilə: `adb install -r build/GoldMinerIdle-1.0.apk`.
+
+### Məlum məhdudiyyətlər
+
+- APK bu mühitdə real telefonda və ya emulyatorda açılmadı (emulyator üçün KVM yoxdur). Yoxlama yalnız paketin quruluşu və imzası səviyyəsindədir.
+- Brauzerde manifest `.json` faylı bəzi önizləmə proxy-lərində 403 qaytarır; fayl `application/json` kimi düzgün verilir, problem proxy-dədir.
+- Səs yoxdur: plan xarici səs faylını qadağan edir, kodla səs hələ yazılmayıb.
+- Offline qazanc simulyatorda yoxdur, ona görə real oyun 358.6 saatdan bir az tez bitəcək (±10% içində).
 
 ## Balans qeydi (Mərhələ 1 — tarix)
 
@@ -107,11 +138,14 @@ Cəmi hədəfə yaxındır. Dünya 1 sürətli, Dünya 2 yavaşdır.
 
 Mərhələ 4-də məlum oldu ki, bu rəqəmlər 360 saata çatmırdı. Səbəb: qızıl zərərə bərabər idi, ona görə qaya HP-sini böyütmək həm vaxtı, həm qazancı eyni nisbətdə artırırdı. Simulyator bunu boss təkrar cəhdləri ilə «gizlədirdi»: hər dünyada 300–3500 uğursuz boss cəhdi 355 saatın ~95%-ni tuturdu. Mərhələ 4 `BALANCE.goldRate` və `BALANCE.bossHpMult` ilə bunu düzəltdi. Offline qazanc simulyatorda yoxdur, ona görə real oyun bundan bir az sürətli olacaq.
 
-## Fayl quruluşu (Mərhələ 4)
+## Fayl quruluşu (Mərhələ 5)
 
 ```
 index.html
 style.css
+manifest.json   - PWA manifesti
+sw.js           - offline keş
+icons/icon.svg  - tətbiq ikonu (kodla çəkilmiş SVG)
 js/bignum.js    - BigNumber
 js/config.js    - bütün rəqəmlər, adlar, uğurlar, hadisələr
 js/economy.js   - düsturlar, prestij bonusu, goldRate, boss HP payı
@@ -119,12 +153,17 @@ js/events.js    - təsadüfi hadisələr
 js/game.js      - əsas dövr, boss mexanikaları, uğurlar, prestij
 js/save.js      - yaddaş
 js/ui.js        - ekranlar, canvas, modallar
+js/pwa.js       - service worker qeydiyyatı
 js/sim.js       - simulyator
+android/        - Android layihəsi (manifest, MainActivity, res)
+tools/make-icons.js  - ikon generatoru (PNG)
+tools/build-apk.sh   - APK qurma skripti
 ```
 
 ## İşə salma
 
 ```
+node tools/make-icons.js        # ikonlar (lazım olsa)
 python3 -m http.server 3001
 ```
 
