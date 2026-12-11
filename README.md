@@ -106,9 +106,18 @@ bash tools/build-apk.sh
 
 Telefona quraşdırmaq üçün `build/GoldMinerIdle-1.0.apk` faylını telefona köçür və aç. «Naməlum mənbələr» icazəsi lazımdır. USB ilə: `adb install -r build/GoldMinerIdle-1.0.apk`.
 
+### GitHub Actions
+
+`.github/workflows/android.yml` hər `main` push-undan sonra APK-nı buludda qurur.
+
+- Yükləmək: repo → Actions → «Android APK» → son iş → Artifacts → `GoldMinerIdle-APK`.
+- İş APK-nı `aapt2` ilə açır, imzanı `apksigner` ilə təsdiqləyir və faylı 30 gün saxlayır.
+- Android alətləri birbaşa Google-dan yüklənir; `sdkmanager` və lisenziya addımı lazım deyil.
+- Emulyatorda açma addımı sınandı və iş axınından çıxarıldı: GitHub runner-də emulyator `offline` qalır (KVM var, cihaz qalxmır). Telefonda test əl ilə edilir.
+
 ### Məlum məhdudiyyətlər
 
-- APK bu mühitdə real telefonda və ya emulyatorda açılmadı (emulyator üçün KVM yoxdur). Yoxlama yalnız paketin quruluşu və imzası səviyyəsindədir.
+- APK real telefonda və ya emulyatorda açılmadı. Bu mühitdə KVM yoxdur; GitHub runner-də emulyator qalxmır. Yoxlama paketin quruluşu və imzası səviyyəsindədir.
 - Brauzerde manifest `.json` faylı bəzi önizləmə proxy-lərində 403 qaytarır; fayl `application/json` kimi düzgün verilir, problem proxy-dədir.
 - Səs yoxdur: plan xarici səs faylını qadağan edir, kodla səs hələ yazılmayıb.
 - Offline qazanc simulyatorda yoxdur, ona görə real oyun 358.6 saatdan bir az tez bitəcək (±10% içində).
