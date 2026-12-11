@@ -15,6 +15,9 @@ on:
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: APK qur
@@ -29,16 +32,23 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Android alətləri
-        uses: android-actions/setup-android@v3
-
-      - name: Build-tools və platform
-        run: sdkmanager "build-tools;34.0.0" "platforms;android-34"
+      - name: Android alətlərini yüklə
+        run: |
+          set -e
+          mkdir -p "$HOME/android"
+          cd "$HOME/android"
+          curl -sSLo bt.zip https://dl.google.com/android/repository/build-tools_r34-linux.zip
+          curl -sSLo pf.zip https://dl.google.com/android/repository/platform-34-ext7_r03.zip
+          unzip -q bt.zip
+          unzip -q pf.zip
+          ls -d "$HOME"/android/*/
 
       - name: APK qur
         run: |
-          export BUILD_TOOLS="$ANDROID_SDK_ROOT/build-tools/34.0.0"
-          export ANDROID_JAR="$ANDROID_SDK_ROOT/platforms/android-34/android.jar"
+          set -e
+          export ANDROID_SDK="$HOME/android"
+          export BUILD_TOOLS="$HOME/android/android-14"
+          export ANDROID_JAR="$HOME/android/android-34/android.jar"
           bash tools/build-apk.sh
 
       - name: APK-nı saxla
@@ -47,6 +57,7 @@ jobs:
           name: GoldMinerIdle-APK
           path: build/GoldMinerIdle-*.apk
           if-no-files-found: error
+          retention-days: 30
 
   run:
     name: Emulyatorda işə sal
@@ -92,7 +103,7 @@ jobs:
             adb pull /sdcard/shot.png shot.png
             echo "--- ekranda olan fəaliyyət:"
             adb shell dumpsys activity activities | grep -m1 mResumedActivity || true
-            echo "--- logcat (xətalar):"
+            echo "--- logcat:"
             adb logcat -d -v brief | grep -E "AndroidRuntime|chromium|Console" | tail -30 || true
             if adb logcat -d | grep -q "FATAL EXCEPTION"; then
               echo "APLİKASİYA ÇÖKDÜ"
