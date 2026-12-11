@@ -98,11 +98,12 @@ jobs:
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
-          target: aosp_atd
+          api-level: 29
+          target: default
           arch: x86_64
+          cores: 2
+          ram-size: 2048M
           disable-animations: true
-          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader -no-metrics
           script: |
             set -x
             adb wait-for-device || { echo "::error title=adb::cihaz gözləmədi"; exit 1; }
