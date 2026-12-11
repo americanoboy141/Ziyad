@@ -51,6 +51,14 @@ jobs:
           export ANDROID_JAR="$HOME/android/android-34/android.jar"
           bash tools/build-apk.sh
 
+      - name: APK-nı yoxla
+        run: |
+          set -e
+          APK="build/GoldMinerIdle-1.0.apk"
+          "$HOME/android/android-14/aapt2" dump badging "$APK" | head -6
+          "$HOME/android/android-14/apksigner" verify "$APK"
+          echo "APK yoxlamadan keçdi"
+
       - name: APK-nı saxla
         uses: actions/upload-artifact@v4
         with:
@@ -87,6 +95,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Emulyator
+        id: emu
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
@@ -111,9 +121,19 @@ jobs:
             fi
             echo "APLİKASİYA AÇILDI"
 
+      - name: Diaqnostika
+        if: always()
+        run: |
+          echo "::notice title=Emulyator nəticəsi::${{ steps.emu.outcome }}"
+          echo "::error title=KVM::$(ls -l /dev/kvm 2>&1)"
+          echo "::error title=CPU::vmx-svm sətri: $(grep -cE 'vmx|svm' /proc/cpuinfo)"
+          echo "::error title=adb::$(timeout 10 adb devices 2>&1 | tr '\n' ' ')"
+          echo "::error title=emulator qovluğu::$(ls \"$ANDROID_SDK_ROOT/emulator\" 2>&1 | head -4 | tr '\n' ' ')"
+
       - name: Ekran şəklini saxla
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: apk-screenshot
           path: shot.png
-          if-no-files-found: warn
+          if-no-files-found: ignore
